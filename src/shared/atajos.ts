@@ -15,6 +15,9 @@ export const ATAJOS: Atajo[] = [
   a('impostor', 'otra', 'Otra partida', { t: 'otra' }),
   a('adivina', 'empezar', 'Repartir personajes', { t: 'empezar' }),
   a('adivina', 'turno', 'Siguiente turno', { t: 'siguienteTurno' }),
+  a('torres', 'empezar', 'Empezar', { t: 'empezar' }),
+  a('torres', 'rendirse', 'Enseñar la temática', { t: 'rendirse' }),
+  a('torres', 'otra', 'Otra partida', { t: 'otra' }),
 ]
 
 export const atajo = (id: string) => ATAJOS.find((x) => x.id === id)

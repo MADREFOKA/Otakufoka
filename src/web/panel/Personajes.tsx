@@ -17,6 +17,8 @@ export function PanelPersonajes({ v, enviar }: { v: VistaControl; enviar: Enviar
   const [ver, setVer] = useState<'personajes' | 'animes'>('personajes')
   const [abierto, setAbierto] = useState<Personaje | null>(null)
   const [anime, setAnime] = useState<Anime | null>(null)
+  /** Los que quedan por revisar, al ir uno a uno. */
+  const [cola, setCola] = useState<string[]>([])
   if (!d) return <p className="text-niebla">Cargando la lista…</p>
   const nuevo = (): Personaje => ({
     id: `mio-${Date.now().toString(36)}`, nombre: '', anime: '', imagen: null, dificultad: 2, alias: [], papel: null, sexo: null, edad: null, especie: null,
@@ -39,7 +41,16 @@ export function PanelPersonajes({ v, enviar }: { v: VistaControl; enviar: Enviar
           </button>
         </div>
       </div>
-      {ver === 'personajes' ? <Buscador d={d} enviar={enviar} alAbrir={setAbierto} /> : <Animes d={d} alAbrir={setAnime} />}
+      {ver === 'personajes' ? <Buscador d={d} enviar={enviar} alAbrir={setAbierto} alRevisar={setCola} /> : <Animes d={d} alAbrir={setAnime} />}
+      {d.mios.length > 0 && (
+        <p className="text-sm text-niebla">
+          Tus cambios se guardan en tu PC.{' '}
+          <button className="underline" onClick={() => descargar('otakufoka-mis-cambios.json', JSON.stringify(d.misDatos, null, 1))}>
+            Descargar mis cambios
+          </button>{' '}
+          para pasarlos a la lista de todos.
+        </p>
+      )}
       {d.quitados.length > 0 && (
         <details className="panel p-4">
           <summary className="cursor-pointer font-semibold">Quitados de la lista ({d.quitados.length})</summary>
@@ -54,7 +65,11 @@ export function PanelPersonajes({ v, enviar }: { v: VistaControl; enviar: Enviar
           </ul>
         </details>
       )}
-      {abierto && <Ficha key={abierto.id} p={abierto} d={d} enviar={enviar} alCerrar={() => setAbierto(null)} />}
+      {abierto && !cola.length && <Ficha key={abierto.id} p={abierto} d={d} enviar={enviar} alCerrar={() => setAbierto(null)} />}
+      {(() => {
+        const p = cola.length ? d.personajes.find((x) => x.id === cola[0]) : undefined
+        return p ? <Ficha key={p.id} p={p} d={d} enviar={enviar} quedan={cola.length} alSeguir={() => setCola((l) => l.slice(1))} alCerrar={() => setCola([])} /> : null
+      })()}
       {anime && <FichaAnime key={anime.id} a={anime} d={d} enviar={enviar} alCerrar={() => setAnime(null)} />}
     </div>
   )
@@ -90,11 +105,44 @@ function usePedirVisibles(enviar: Enviar, clave: unknown) {
   return ref
 }
 
-function Buscador({ d, enviar, alAbrir }: { d: DatosConImagenes; enviar: Enviar; alAbrir: (p: Personaje) => void }) {
+function descargar(nombre: string, texto: string) {
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(new Blob([texto], { type: 'application/json' }))
+  a.download = nombre
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000)
+}
+
+/** Fama en un toque: 1 = muy conocido … 5 = muy difícil. */
+function Fama({ p, enviar }: { p: Personaje; enviar: Enviar }) {
+  return (
+    <span className="flex shrink-0 flex-col items-center gap-1" role="group" aria-label={`Lo conocido que es ${p.nombre}`}>
+      <span className="flex overflow-hidden rounded-md border border-filo">
+        {[1, 2, 3, 4, 5].map((n) => (
+          <button
+            key={n}
+            title={FAMA[n]}
+            aria-label={FAMA[n]}
+            aria-pressed={p.dificultad === n}
+            onClick={() => p.dificultad !== n && enviar(null, { t: 'guardarPersonaje', personaje: { ...p, dificultad: n } })}
+            className={`h-7 w-6 text-sm ${p.dificultad === n ? 'bg-oro font-bold text-mar' : 'text-niebla hover:bg-white/10 hover:text-papel'}`}
+          >
+            {n}
+          </button>
+        ))}
+      </span>
+      <span className="text-[0.6875rem] leading-none text-niebla">{FAMA[p.dificultad]}</span>
+    </span>
+  )
+}
+
+function Buscador({ d, enviar, alAbrir, alRevisar }: { d: DatosConImagenes; enviar: Enviar; alAbrir: (p: Personaje) => void; alRevisar: (ids: string[]) => void }) {
   const [texto, setTexto] = useState('')
   const [anime, setAnime] = useState('')
   const [fama, setFama] = useState(5)
   const [soloMios, setSoloMios] = useState(false)
+  const [sinRevisar, setSinRevisar] = useState(false)
+  const revisados = useMemo(() => new Set(d.revisados), [d])
   const [filtros, setFiltros] = useState<Partial<Record<IdCampo, string>>>({})
   const [max, setMax] = useState(POR_PAGINA)
   const animes = useMemo(() => new Map(d.animes.map((a) => [a.id, a])), [d])
@@ -106,7 +154,7 @@ function Buscador({ d, enviar, alAbrir }: { d: DatosConImagenes; enviar: Enviar;
     return d.personajes
       .filter((p) => {
         if (anime && p.anime !== anime) return false
-        if (p.dificultad > fama || (soloMios && !mios.has(p.id))) return false
+        if (p.dificultad > fama || (soloMios && !mios.has(p.id)) || (sinRevisar && revisados.has(p.id))) return false
         if (pide.length) {
           const e = etiquetas(p)
           if (!pide.every((x) => e.includes(x))) return false
@@ -115,11 +163,12 @@ function Buscador({ d, enviar, alAbrir }: { d: DatosConImagenes; enviar: Enviar;
         return !q || [p.nombre, ...p.alias, a?.nombre ?? '', ...(a?.alias ?? [])].some((x) => normalizar(x).includes(q))
       })
       .sort((a, b) => a.dificultad - b.dificultad || a.nombre.localeCompare(b.nombre, 'es'))
-  }, [d, texto, anime, fama, soloMios, filtros, animes, mios])
-  useEffect(() => setMax(POR_PAGINA), [texto, anime, fama, soloMios, filtros])
+  }, [d, texto, anime, fama, soloMios, sinRevisar, filtros, animes, mios, revisados])
+  useEffect(() => setMax(POR_PAGINA), [texto, anime, fama, soloMios, sinRevisar, filtros])
+  const pendientes = lista.filter((p) => !revisados.has(p.id)).map((p) => p.id)
   const visibles = useMemo(() => lista.slice(0, max), [lista, max])
   const ref = usePedirVisibles(enviar, visibles)
-  const hayFiltros = !!(texto || anime || fama < 5 || soloMios || Object.values(filtros).some(Boolean))
+  const hayFiltros = !!(texto || anime || fama < 5 || soloMios || sinRevisar || Object.values(filtros).some(Boolean))
   return (
     <section className="panel space-y-4 p-5">
       <div className="grid gap-3 sm:grid-cols-3">
@@ -177,6 +226,10 @@ function Buscador({ d, enviar, alAbrir }: { d: DatosConImagenes; enviar: Enviar;
           <input type="checkbox" checked={soloMios} onChange={(e) => setSoloMios(e.target.checked)} />
           Solo los míos o cambiados
         </label>
+        <label className="flex items-center gap-2 text-niebla">
+          <input type="checkbox" checked={sinRevisar} onChange={(e) => setSinRevisar(e.target.checked)} />
+          Solo sin revisar ({d.personajes.length - d.personajes.filter((p) => revisados.has(p.id)).length})
+        </label>
         {hayFiltros && (
           <button
             className="text-niebla underline"
@@ -185,28 +238,34 @@ function Buscador({ d, enviar, alAbrir }: { d: DatosConImagenes; enviar: Enviar;
               setAnime('')
               setFama(5)
               setSoloMios(false)
+              setSinRevisar(false)
               setFiltros({})
             }}
           >
             Quitar filtros
           </button>
         )}
+        <button className="boton ml-auto min-h-8 text-sm" disabled={!pendientes.length} onClick={() => alRevisar(pendientes)} title="Abre las fichas de esta búsqueda una detrás de otra">
+          Revisar uno a uno ({pendientes.length})
+        </button>
       </div>
       {lista.length ? (
         <ul ref={ref} className="grid gap-2 sm:grid-cols-2">
           {visibles.map((p) => (
-            <li key={p.id} data-pedir={p.imagen || d.imagenes[p.id] ? undefined : p.id}>
-              <button className="flex w-full items-center gap-3 rounded-lg border border-filo p-2 text-left hover:border-white/25" onClick={() => alAbrir(p)}>
+            <li key={p.id} data-pedir={p.imagen || d.imagenes[p.id] ? undefined : p.id} className="flex items-center gap-2 rounded-lg border border-filo pr-2 hover:border-white/25">
+              <button className="flex min-w-0 flex-1 items-center gap-3 p-2 text-left" onClick={() => alAbrir(p)}>
                 <Imagen key={p.imagen ?? d.imagenes[p.id]} src={p.imagen ?? d.imagenes[p.id] ?? null} alt={p.nombre} className="size-12 shrink-0 rounded object-top text-xl" />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-semibold">
                     {p.nombre}
+                    {revisados.has(p.id) && <span className="ml-1.5 text-xs text-acierto" title="Revisado">✓</span>}
                     {mios.has(p.id) && <span className="ml-2 text-xs font-medium text-oro">{p.id.startsWith('mio-') ? 'tuyo' : 'cambiado'}</span>}
                   </span>
                   <span className="block truncate text-sm text-niebla">{animes.get(p.anime)?.nombre}</span>
                   <span className="block truncate text-xs text-niebla">{resumen(p)}</span>
                 </span>
               </button>
+              <Fama p={p} enviar={enviar} />
             </li>
           ))}
         </ul>
@@ -290,7 +349,15 @@ function Opciones({ c, p, poner }: { c: Campo; p: Personaje; poner: (x: Partial<
 
 const separar = (s: string) => s.split(',').map((x) => x.trim()).filter(Boolean)
 
-function Ficha({ p: inicial, d, enviar, alCerrar }: { p: Personaje; d: DatosConImagenes; enviar: Enviar; alCerrar: () => void }) {
+function Ficha({ p: inicial, d, enviar, alCerrar, quedan, alSeguir }: {
+  p: Personaje
+  d: DatosConImagenes
+  enviar: Enviar
+  alCerrar: () => void
+  /** Al revisar uno a uno: cuántos faltan y pasar al siguiente. */
+  quedan?: number
+  alSeguir?: () => void
+}) {
   const [p, setP] = useState(inicial)
   const [alias, setAlias] = useState(inicial.alias.join(', '))
   const [error, setError] = useState('')
@@ -310,11 +377,14 @@ function Ficha({ p: inicial, d, enviar, alCerrar }: { p: Personaje; d: DatosConI
     if (!p.anime) return setError('Elige el anime. Si no está, añádelo antes con «Añadir anime».')
     if (p.imagen && !/^(https:\/\/\S+|\/medios\/\S+)$/.test(p.imagen)) return setError('El enlace de la imagen tiene que empezar por https://')
     enviar(null, { t: 'guardarPersonaje', personaje: { ...p, nombre: p.nombre.trim(), alias: separar(alias) } })
-    alCerrar()
+    if (alSeguir) {
+      enviar(null, { t: 'revisado', id: p.id, si: true })
+      alSeguir()
+    } else alCerrar()
   }
   return (
     <Dialogo
-      titulo={nuevo ? 'Personaje nuevo' : inicial.nombre}
+      titulo={nuevo ? 'Personaje nuevo' : quedan ? `${inicial.nombre} · quedan ${quedan}` : inicial.nombre}
       alCerrar={alCerrar}
       pie={
         <>
@@ -324,7 +394,7 @@ function Ficha({ p: inicial, d, enviar, alCerrar }: { p: Personaje; d: DatosConI
               onClick={() => {
                 if (!confirm(p.id.startsWith('mio-') ? `¿Borrar a ${inicial.nombre}?` : `¿Quitar a ${inicial.nombre}? Dejará de salir en los juegos; lo puedes recuperar abajo del todo.`)) return
                 enviar(null, { t: 'quitarDato', id: p.id })
-                alCerrar()
+                ;(alSeguir ?? alCerrar)()
               }}
             >
               Quitar
@@ -346,8 +416,13 @@ function Ficha({ p: inicial, d, enviar, alCerrar }: { p: Personaje; d: DatosConI
               {error}
             </span>
           )}
-          <button className="boton boton-principal ml-auto" onClick={guardar} disabled={subiendo}>
-            Guardar
+          {alSeguir && (
+            <button className="boton ml-auto" onClick={alSeguir}>
+              Saltar
+            </button>
+          )}
+          <button className={`boton boton-principal ${alSeguir ? '' : 'ml-auto'}`} onClick={guardar} disabled={subiendo}>
+            {alSeguir ? 'Está bien, siguiente' : 'Guardar'}
           </button>
         </>
       }

@@ -4,12 +4,12 @@ import type { Mini } from '../../shared/juegos/mini'
 import { urlImagen } from './conexion'
 import type { VistaAdivinaJugador } from '../../shared/juegos/adivina'
 
-function Foto({ p }: { p: Mini }) {
+export function Foto({ p, pequena = false }: { p: Mini; pequena?: boolean }) {
   const [rota, setRota] = useState<string | null>(null)
   return p.imagen && rota !== p.imagen ? (
     <img src={urlImagen(p.imagen)} alt="" referrerPolicy="no-referrer" onError={() => setRota(p.imagen)} className="aspect-square w-full rounded-xl bg-white/5 object-cover object-top" />
   ) : (
-    <div aria-hidden className="grid aspect-square w-full place-items-center rounded-xl bg-white/5 font-display text-7xl font-bold text-niebla">
+    <div aria-hidden className={`grid aspect-square w-full place-items-center rounded-xl bg-white/5 font-display font-bold text-niebla ${pequena ? 'text-xl' : 'text-7xl'}`}>
       {p.nombre.slice(0, 1)}
     </div>
   )

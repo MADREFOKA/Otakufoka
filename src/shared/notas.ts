@@ -6,6 +6,16 @@ export type Nota = { version: string; fecha: string; cambios: string[] }
 
 export const NOTAS: Nota[] = [
   {
+    version: '0.6.0',
+    fecha: '2026-12-27',
+    cambios: [
+      'Juego nuevo, Las torres: alguien piensa una temática secreta (la app, tú o un jugador; de la lista o libre), los demás dicen personajes, los que cumplen suben a la torre y hay que adivinarla. Con móviles o en voz alta.',
+      'Fama repasada: 123 personajes muy conocidos en vez de 457, y el resto repartido en cinco niveles.',
+      'Animes y personajes: cambia lo conocido que es cada uno con un toque desde la lista, y revisa las fichas una detrás de otra con «Revisar uno a uno».',
+      'De los personajes de la lista se guarda solo lo que cambias, así las correcciones de cada versión te siguen llegando.',
+    ],
+  },
+  {
     version: '0.5.0',
     fecha: '2026-12-27',
     cambios: [

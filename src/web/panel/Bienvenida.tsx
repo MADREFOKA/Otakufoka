@@ -194,7 +194,7 @@ export function Asistente({ v, enviar, alCerrar, alAbrirJuego, alAbrirChat, alEm
         )}
         {paso === 2 && (
           <>
-            <p className="text-niebla">Los dos juegos se juegan con el móvil de cada invitado. No hay que instalar nada: entran con un QR o un código.</p>
+            <p className="text-niebla">Los juegos se juegan con el móvil de cada invitado. No hay que instalar nada: entran con un QR o un código.</p>
             <ul className="space-y-2">
               {v.juegos.map((j) => (
                 <li key={j.id} className="rounded-lg border border-filo p-3">

@@ -34,7 +34,7 @@ describe('selección de personajes', () => {
     expect(n.every((p) => p.dificultad === 1)).toBe(true)
   })
   it('ignora lo que no existe y se explica en una línea', () => {
-    expect(limpiarSeleccion({ tema: ['pelo:arcoiris', 'nada'], animes: [3], dificultad: 9 })).toEqual({ animes: [], tema: [], dificultad: 3 })
+    expect(limpiarSeleccion({ tema: ['pelo:arcoiris', 'nada'], animes: [3], dificultad: 9 })).toEqual({ animes: [], tema: [], dificultad: 2 })
     expect(describir(DATOS, sel({ animes: ['naruto', 'bleach'], tema: ['pelo:rubio'] }))).toBe('Naruto y Bleach · pelo: rubio')
     expect(describir(DATOS, sel({}))).toBe('')
   })

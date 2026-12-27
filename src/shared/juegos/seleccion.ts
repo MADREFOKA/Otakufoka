@@ -11,7 +11,7 @@ export type Seleccion = {
   dificultad: Fama
 }
 
-export const SELECCION: Seleccion = { animes: [], tema: [], dificultad: 3 }
+export const SELECCION: Seleccion = { animes: [], tema: [], dificultad: 2 }
 
 /** Acción común de los juegos que eligen personajes. */
 export type AccionSeleccion = { t: 'seleccion'; seleccion: Partial<Seleccion> }
