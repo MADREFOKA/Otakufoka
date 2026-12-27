@@ -8,7 +8,7 @@ export const NOTAS: Nota[] = [
   {
     version: '0.4.0',
     fecha: '2026-12-27',
-    cambios: ['Ya se puede conectar Twitch (página «Chat»): entras con la cuenta de tu canal y un código. La app solo pide permiso para leer el chat.'],
+    cambios: ['Ya se puede conectar Twitch (página «Chat»): entras con la cuenta de tu canal y un código. La app solo pide permiso para leer el chat.', 'Adivina el personaje en OBS: con muchos jugadores las cartas se ajustan para caber abajo, y el orden final ya no las tapa.'],
   },
   {
     version: '0.3.0',
