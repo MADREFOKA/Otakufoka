@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { Datos } from '../src/shared/datos'
-import { impostor, recuento, type VistaImpostorControl, type VistaImpostorJugador, type VistaImpostorPublica } from '../src/shared/juegos/impostor'
+import { MODULOS } from '../src/shared/juegos'
+import { impostor, recuento, type EstadoImpostor, type VistaImpostorControl, type VistaImpostorJugador, type VistaImpostorPublica } from '../src/shared/juegos/impostor'
 import { adivina, type VistaAdivinaJugador, type VistaAdivinaPublica } from '../src/shared/juegos/adivina'
 import type { VistaControl } from '../src/shared/protocolo'
 import { Motor } from '../src/main/nucleo/motor'
@@ -100,6 +101,52 @@ describe('El impostor', () => {
     expect(cartas.filter((c) => c.impostor)).toHaveLength(2)
     const secreto = cartas.find((c) => !c.impostor)!.personaje!.nombre
     for (const c of cartas.filter((x) => x.impostor)) expect(c.personaje!.nombre).not.toBe(secreto)
+  })
+})
+
+describe('El chat vota en El impostor', () => {
+  const chat = (m: Motor, id: string, texto: string, plataforma: 'twitch' | 'kick' = 'twitch') =>
+    m.chat({ plataforma, usuarioId: id, usuario: id, texto, mod: false, sub: false, streamer: false, cuando: 0 })
+  const pub = (m: Motor) => m.vistaPublica().publica as VistaImpostorPublica
+
+  it('un voto por persona (vale el último), por número o nombre, y sin enseñar quién vota', () => {
+    const { m } = sala('impostor', 4)
+    m.aplicar('impostor', { t: 'empezar' })
+    expect(chat(m, 'pepe', '1')).toBe(false)
+    expect(pub(m).chat).toBeNull()
+    m.aplicar('impostor', { t: 'votaChat', si: true })
+    chat(m, 'pepe', '1')
+    chat(m, 'pepe', '!2')
+    chat(m, 'pepe', 'j2', 'kick')
+    chat(m, 'ana', '!voto 2')
+    for (const x of ['9', '0', 'yo creo que el 2', 'jajaja']) expect(chat(m, 'otro', x)).toBe(false)
+    expect(pub(m).chat).toEqual({ votos: [0, 2, 1, 0], total: 3, acierto: null })
+    expect(JSON.stringify(m.vistaControl(sistema)) + JSON.stringify(pub(m))).not.toContain('pepe')
+  })
+
+  it('al que echan ya no se le vota; al acabar dice si acertó y queda en el historial', () => {
+    const { m, ids } = sala('impostor', 5)
+    m.aplicar('impostor', { t: 'votaChat', si: true })
+    m.aplicar('impostor', { t: 'empezar' })
+    const imp = ids.findIndex((id) => (m.vistaJugador(id)!.privada as VistaImpostorJugador).carta!.impostor)
+    const inocente = (imp + 1) % 5
+    const votar = (a: number) => {
+      m.aplicar('impostor', { t: 'votar' })
+      ids.forEach((id, i) => m.aplicarJugador(id, { t: 'voto', a: i === a ? (a + 1) % 5 : a }))
+    }
+    chat(m, 'pepe', String(inocente + 1))
+    chat(m, 'ana', String(imp + 1))
+    votar(inocente)
+    expect(pub(m).chat).toMatchObject({ total: 1, acierto: null })
+    m.aplicar('impostor', { t: 'siguiente' })
+    expect(chat(m, 'pepe', String(inocente + 1))).toBe(false)
+    const antes = m.estado.juegos.impostor as EstadoImpostor
+    m.aplicar('impostor', { t: 'votar' })
+    ids.forEach((id, i) => i !== inocente && m.aplicarJugador(id, { t: 'voto', a: i === imp ? (imp + 2) % 5 : imp }))
+    expect(pub(m).ganan).toBe('inocentes')
+    expect(pub(m).chat).toMatchObject({ total: 1, acierto: true })
+    const h = MODULOS.find((x) => x.id === 'impostor')!.historial!(antes, m.estado.juegos.impostor, {} as never)
+    expect(h?.detalle).toContain('el chat acertó')
   })
 })
 

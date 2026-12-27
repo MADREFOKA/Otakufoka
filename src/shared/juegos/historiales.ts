@@ -1,13 +1,13 @@
 /** Qué apunta cada juego en el historial al terminar una partida (sin tocar los módulos). */
 import type { ModuloJuego } from '../juego'
-import type { EstadoImpostor } from './impostor'
+import { opinionChat, type EstadoImpostor } from './impostor'
 import type { EstadoAdivina } from './adivina'
 
 type Hist<E> = (antes: E, despues: E) => { titulo: string; detalle?: string } | null
 
 const impostor: Hist<EstadoImpostor> = (a, d) =>
   d.ganan && !a.ganan
-    ? { titulo: `Ganan los ${d.ganan}`, detalle: `Impostor: ${d.impostores.map((i) => d.jugadores[i]?.nombre).join(' y ')} · ${d.secreto?.nombre ?? ''}` }
+    ? { titulo: `Ganan los ${d.ganan}`, detalle: `Impostor: ${d.impostores.map((i) => d.jugadores[i]?.nombre).join(' y ')} · ${d.secreto?.nombre ?? ''}${({ true: ' · el chat acertó', false: ' · el chat falló' } as Record<string, string>)[String(opinionChat(d)?.acierto)] ?? ''}` }
     : null
 
 const adivina: Hist<EstadoAdivina> = (a, d) => {

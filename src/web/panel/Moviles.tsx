@@ -100,10 +100,25 @@ export function PanelImpostor({ v, enviar }: { v: VistaControl; enviar: Enviar }
               Otra partida
             </button>
           )}
-          <div className="ml-auto">
+          <label className="ml-auto flex items-center gap-2 text-sm text-niebla" title="Escriben el número del jugador. No cuenta para la partida.">
+            <input type="checkbox" checked={e.votaChat} onChange={(x) => a({ t: 'votaChat', si: x.target.checked })} />
+            El chat vota quién es
+          </label>
+          <div>
             <PresentadorJuega si={!e.verCartas} onCambio={(si) => a({ t: 'verCartas', ver: !si })} texto="no ves las cartas ni el personaje hasta el final" />
           </div>
         </div>
+
+        {e.votaChat && (
+          <p className="text-sm text-niebla" role="status">
+            {[v.sistema.chat.twitch.estado, v.sistema.chat.kick.estado].includes('conectado') ? '' : <span className="text-oro">El chat no está conectado: hazlo en la página «Chat». </span>}
+            {e.chat
+              ? e.chat.total
+                ? `El chat (${e.chat.total === 1 ? '1 voto' : `${e.chat.total} votos`}): ${e.jugadores.map((j, i) => ({ n: e.chat!.votos[i], t: `${j.nombre} ${Math.round((e.chat!.votos[i] / e.chat!.total) * 100)} %` })).filter((x) => x.n).sort((x, y) => y.n - x.n).slice(0, 3).map((x) => x.t).join(' · ')}`
+                : 'El chat aún no ha votado: tienen que escribir el número del jugador.'
+              : 'Al repartir, OBS pide al chat que escriba el número del que cree que es el impostor. No cuenta para la partida.'}
+          </p>
+        )}
 
         {e.fase !== 'lobby' && (
           <>
@@ -121,7 +136,7 @@ export function PanelImpostor({ v, enviar }: { v: VistaControl; enviar: Enviar }
                   <li key={j.id} className={`flex items-center gap-3 rounded-xl bg-white/4 p-2 ${e.expulsados.includes(i) ? 'opacity-40' : ''}`}>
                     {c?.personaje ? <Imagen src={c.personaje.imagen} alt="" className="size-10 shrink-0 rounded text-lg" /> : null}
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate font-semibold">{j.nombre}</span>
+                      <span className="block truncate font-semibold">{e.votaChat && <span className="mr-1.5 text-oro">{i + 1}</span>}{j.nombre}</span>
                       {c && <span className={`block truncate text-sm ${c.impostor ? 'text-red-300' : 'text-niebla'}`}>{c.impostor ? `Impostor · ${c.pista ?? c.personaje?.nombre}` : c.personaje?.nombre}</span>}
                     </span>
                     {e.fase === 'votar' && <span className="text-sm text-niebla">{e.votado[i] ? 'ha votado' : '…'}</span>}

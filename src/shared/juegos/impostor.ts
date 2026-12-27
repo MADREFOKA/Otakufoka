@@ -5,6 +5,8 @@
  * Las reglas son las del impostor de Fokagames (la web). Aquí la app es la anfitriona: cada móvil recibe solo
  * su carta y OBS solo lo público.
  */
+import type { MensajeChat } from '../chat'
+import { normalizar } from '../texto'
 import { contarEtiquetas, etiquetas, textoPista } from '../campos'
 import type { Anime, Personaje } from '../datos'
 import { definirJuego, type Contexto } from '../juego'
@@ -40,6 +42,10 @@ export type EstadoImpostor = {
   ultimo: Resultado | null
   ganan: 'inocentes' | 'impostores' | null
   habla: number
+  /** El chat también opina quién es el impostor (no cuenta para la partida). */
+  votaChat: boolean
+  /** Persona del chat → jugador. Vale el último voto de cada una. */
+  votosChat: Record<string, number>
   /** El presentador puede mirar las cartas en el panel (si no juega). */
   verCartas: boolean
 }
@@ -53,6 +59,7 @@ export type AccionImpostor =
   | { t: 'otra' }
   | { t: 'lobby' }
   | { t: 'verCartas'; ver: boolean }
+  | { t: 'votaChat'; si: boolean }
   | AccionImagenes
   | AccionSeleccion
 
@@ -126,7 +133,7 @@ function repartir(e: EstadoImpostor, ctx: Contexto): EstadoImpostor {
   )
   return {
     ...e, fase: 'ronda', partida: e.partida + 1, ronda: 1, cartas, impostores, secreto: mini(secreto), expulsados: [],
-    votos: Array(n).fill(null), ultimo: null, ganan: null, habla: Math.floor(r() * n),
+    votos: Array(n).fill(null), votosChat: {}, ultimo: null, ganan: null, habla: Math.floor(r() * n),
     recientes: apuntarRecientes(e.recientes, [secreto.id]),
   }
 }
@@ -149,7 +156,9 @@ function contar(e: EstadoImpostor): EstadoImpostor {
   const quedan = e.jugadores.map((_, i) => i).filter((i) => !expulsados.includes(i))
   const imp = quedan.filter((i) => e.impostores.includes(i)).length
   const ganan = imp === 0 ? 'inocentes' : quedan.length - imp <= imp ? 'impostores' : null
-  return { ...e, fase: 'resultado', expulsados, ultimo: r, ganan }
+  // Si sigue la partida, los votos del chat al que sale ya no valen (al acabar se dejan, para ver si acertó).
+  const votosChat = ganan ? e.votosChat : Object.fromEntries(Object.entries(e.votosChat).filter(([, i]) => !expulsados.includes(i)))
+  return { ...e, fase: 'resultado', expulsados, ultimo: r, ganan, votosChat }
 }
 
 const conectado = (ctx: Contexto, id: string) => !!ctx.sala.jugadores.find((j) => j.id === id)?.conectado
@@ -162,9 +171,38 @@ const siguienteHabla = (e: EstadoImpostor, desde: number) => {
   return v.find((i) => i > desde) ?? v[0] ?? 0
 }
 
+/** «3», «!3», «!voto 3» o el nombre del jugador → su índice, o null. */
+export function leerVotoChat(texto: string, nombres: string[]): number | null {
+  const t = normalizar(texto).replace(/^voto /, '')
+  if (/^\d{1,2}$/.test(t)) {
+    const i = Number(t) - 1
+    return i >= 0 && i < nombres.length ? i : null
+  }
+  const i = t ? nombres.findIndex((n) => normalizar(n) === t) : -1
+  return i >= 0 ? i : null
+}
+
+/** Lo que opina el chat, sin decir quién ha votado a quién. */
+export type OpinionChat = {
+  votos: number[]
+  total: number
+  /** Al acabar: si el más votado por el chat era impostor (null si no votó nadie o hay empate). */
+  acierto: boolean | null
+}
+
+export function opinionChat(e: EstadoImpostor): OpinionChat | null {
+  if (!e.votaChat || e.fase === 'lobby') return null
+  const votos = e.jugadores.map(() => 0)
+  for (const i of Object.values(e.votosChat)) if (i in votos) votos[i]++
+  const total = votos.reduce((a, b) => a + b, 0)
+  const max = Math.max(...votos)
+  const top = votos.flatMap((n, i) => (n === max ? [i] : []))
+  return { votos, total, acierto: e.ganan && total && top.length === 1 ? e.impostores.includes(top[0]) : null }
+}
+
 const inicial = (): EstadoImpostor => ({
   fase: 'lobby', config: { impostores: 1, tipo: 'pista', parecidoDe: 'igual' }, seleccion: SELECCION, recientes: [], partida: 0, ronda: 1, jugadores: [], cartas: [], impostores: [],
-  secreto: null, expulsados: [], votos: [], ultimo: null, ganan: null, habla: 0, verCartas: false,
+  secreto: null, expulsados: [], votos: [], ultimo: null, ganan: null, habla: 0, votaChat: false, votosChat: {}, verCartas: false,
 })
 
 export const impostor = definirJuego<EstadoImpostor, AccionImpostor>({
@@ -177,7 +215,7 @@ export const impostor = definirJuego<EstadoImpostor, AccionImpostor>({
     const { impostores, tipo, parecidoDe } = { ...inicial().config, ...g.config }
     return { ...inicial(), ...g, config: { impostores, tipo, parecidoDe }, seleccion: limpiarSeleccion(g.seleccion ?? { dificultad: antes }) }
   },
-  reiniciar: (e) => ({ ...inicial(), config: e.config, seleccion: e.seleccion, recientes: e.recientes }),
+  reiniciar: (e) => ({ ...inicial(), config: e.config, seleccion: e.seleccion, recientes: e.recientes, votaChat: e.votaChat }),
   aplicar(e, a, ctx) {
     switch (a.t) {
       case 'config': {
@@ -207,7 +245,9 @@ export const impostor = definirJuego<EstadoImpostor, AccionImpostor>({
       case 'siguiente':
         return e.fase === 'resultado' && !e.ganan ? { ...e, fase: 'ronda', ronda: e.ronda + 1, ultimo: null, habla: siguienteHabla(e, e.habla) } : e
       case 'lobby':
-        return e.fase === 'lobby' ? e : { ...inicial(), config: e.config, seleccion: e.seleccion, recientes: e.recientes, partida: e.partida }
+        return e.fase === 'lobby' ? e : { ...inicial(), config: e.config, seleccion: e.seleccion, recientes: e.recientes, votaChat: e.votaChat, partida: e.partida }
+      case 'votaChat':
+        return e.votaChat === !!a.si ? e : { ...e, votaChat: !!a.si }
       case 'verCartas':
         return e.verCartas === !!a.ver ? e : { ...e, verCartas: !!a.ver }
       case 'imagenes':
@@ -215,6 +255,14 @@ export const impostor = definirJuego<EstadoImpostor, AccionImpostor>({
       default:
         return e
     }
+  },
+  // Desde que se reparte hasta que se cuentan los votos de la ronda. A los que ya han echado no se les vota.
+  chat(e, m: MensajeChat) {
+    if (!e.votaChat || (e.fase !== 'ronda' && e.fase !== 'votar')) return e
+    const i = leerVotoChat(m.texto, e.jugadores.map((j) => j.nombre))
+    const quien = `${m.plataforma}:${m.usuarioId}`
+    if (i === null || e.expulsados.includes(i) || e.votosChat[quien] === i) return e
+    return { ...e, votosChat: { ...e.votosChat, [quien]: i } }
   },
   efectos: (antes, despues) => {
     if (antes.partida === despues.partida) return []
@@ -259,6 +307,8 @@ export const impostor = definirJuego<EstadoImpostor, AccionImpostor>({
     secreto: e.verCartas || (e.fase === 'resultado' && !!e.ganan) ? e.secreto : null,
     votado: e.votos.map((x) => x !== null && x !== undefined),
     votos: [],
+    votosChat: {},
+    chat: opinionChat(e),
     disponibles: elegibles(ctx.datos, e.seleccion).length,
     recientes: [],
     conectados: ctx.sala.jugadores.filter((j) => j.conectado).length,
@@ -279,6 +329,7 @@ export const impostor = definirJuego<EstadoImpostor, AccionImpostor>({
       ultimo: e.fase === 'resultado' ? e.ultimo : null,
       ganan: e.ganan,
       secreto: fin ? e.secreto : null,
+      chat: opinionChat(e),
     }
   },
 })
@@ -300,7 +351,7 @@ export type VistaImpostorJugador = {
   solucion: { impostores: number[]; secreto: Mini | null } | null
 }
 
-export type VistaImpostorControl = Omit<EstadoImpostor, 'votos'> & { votos: []; votado: boolean[]; disponibles: number; conectados: number; maxImpostores: number }
+export type VistaImpostorControl = Omit<EstadoImpostor, 'votos'> & { votos: []; chat: OpinionChat | null; votado: boolean[]; disponibles: number; conectados: number; maxImpostores: number }
 
 export type VistaImpostorPublica = {
   fase: EstadoImpostor['fase']
@@ -310,4 +361,6 @@ export type VistaImpostorPublica = {
   ultimo: Resultado | null
   ganan: EstadoImpostor['ganan']
   secreto: Mini | null
+  /** null si el chat no vota. */
+  chat: OpinionChat | null
 }

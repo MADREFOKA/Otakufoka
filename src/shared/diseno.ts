@@ -114,6 +114,7 @@ export const ELEMENTOS: Record<string, Elemento[]> = {
   impostor: [
     el('estado', 'Ronda y quién habla', cx(900), 40, 900, 120),
     el('jugadores', 'Jugadores', cx(1700), 1040, 1700, 150, 'abajo'),
+    el('chat', 'Lo que vota el chat', 1520, 190, 360, 470),
     el('resultado', 'Resultado de la votación', cx(1000), 470, 1000, 300, 'centro'),
   ],
   adivina: [

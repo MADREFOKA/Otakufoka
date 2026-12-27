@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { EstadoConexion, Plataforma } from '../../shared/chat'
 import type { VistaControl } from '../../shared/protocolo'
+import type { VistaImpostorControl } from '../../shared/juegos/impostor'
 import { useCuentaAtras } from '../comun/useReloj'
 import type { Enviar } from './main'
 
@@ -122,10 +123,12 @@ function Kick({ e, enviar }: { e: VistaControl['sistema']['chat']['kick']; envia
 
 const FRASES = ['¡Es el impostor!', 'jajaja', 'Yo digo que es Goku', 'gg', '¿Cuándo empieza?']
 
-function Simulador({ enviar }: { enviar: Enviar }) {
+function Simulador({ v, enviar }: { v: VistaControl; enviar: Enviar }) {
   const [usuario, setUsuario] = useState('tester')
   const [texto, setTexto] = useState('')
   const [plataforma, setPlataforma] = useState<'simulado' | 'twitch' | 'kick'>('simulado')
+  const im = v.juego === 'impostor' ? (v.control.impostor as VistaImpostorControl | undefined) : undefined
+  const votando = im?.votaChat && (im.fase === 'ronda' || im.fase === 'votar') ? im.jugadores.length : 0
   const lluvia = (n: number, generar: (i: number) => string) => {
     for (let i = 0; i < n; i++) enviar(null, { t: 'simular', usuario: `espectador${i + 1}`, texto: generar(i), plataforma: i % 3 === 0 ? 'kick' : 'twitch' })
   }
@@ -155,6 +158,11 @@ function Simulador({ enviar }: { enviar: Enviar }) {
         <button className="boton" onClick={() => lluvia(20, (i) => FRASES[i % FRASES.length])}>
           20 mensajes de golpe
         </button>
+        {votando > 0 && (
+          <button className="boton" onClick={() => lluvia(20, () => String(1 + Math.floor(Math.random() * votando)))}>
+            20 votos al impostor
+          </button>
+        )}
       </div>
     </section>
   )
@@ -169,7 +177,7 @@ export function PanelChat({ v, enviar }: { v: VistaControl; enviar: Enviar }) {
         <Kick e={c.kick} enviar={enviar} />
       </div>
       <div className="space-y-4">
-        <Simulador enviar={enviar} />
+        <Simulador v={v} enviar={enviar} />
         <section className="panel space-y-2 p-5">
           <h2 className="font-display text-xl font-bold">Últimos mensajes</h2>
           {c.ultimos.length === 0 && <p className="text-niebla">Todavía no ha llegado nada.</p>}
