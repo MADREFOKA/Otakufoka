@@ -6,6 +6,16 @@ export type Nota = { version: string; fecha: string; cambios: string[] }
 
 export const NOTAS: Nota[] = [
   {
+    version: '0.7.0',
+    fecha: '2026-12-27',
+    cambios: [
+      '470 personajes nuevos en los animes más populares: One Piece, Naruto, Dragon Ball, Bleach, Ataque a los titanes, My Hero Academia, Jujutsu Kaisen, Kimetsu no Yaiba, Hunter x Hunter y once más. Ya son 1.113.',
+      'Dificultad repasada según lo conocidos que son el personaje y su anime.',
+      'Las imágenes de los animes con muchos personajes cargan antes, y ya no se confunden personajes con nombres parecidos.',
+      'Tus cambios que ya vienen en la lista dejan de salir como «cambiado».',
+    ],
+  },
+  {
     version: '0.6.0',
     fecha: '2026-12-27',
     cambios: [

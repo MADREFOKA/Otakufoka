@@ -47,7 +47,7 @@ console.log(`\nNo encontrados por su nombre (${no.length}):\n${no.join('\n')}`)
 const { outputFiles } = await build({ entryPoints: ['src/main/nucleo/imagenes.ts'], bundle: true, write: false, format: 'esm', platform: 'node' })
 const { Imagenes } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString('base64')}`)
 // Lo que carga una pantalla del buscador: unos 40, repartidos por la lista.
-const muestra = [...new Set(['dragon-ball/son-goku', 'inazuma-eleven/mark-evans', 'los-caballeros-del-zodiaco/seiya-de-pegaso', 'pokemon/ash-ketchum', ...d.personajes.filter((_, i) => i % 17 === 5).map((p) => p.id)])]
+const muestra = [...new Set(['dragon-ball/son-goku', 'inazuma-eleven/mark-evans', 'los-caballeros-del-zodiaco/seiya-de-pegaso', 'pokemon/ash-ketchum', 'pokemon/mewtwo', 'one-piece/king', 'one-piece/gol-d-roger', 'dragon-ball/gogeta', 'dragon-ball/chichi', 'my-hero-academia/stain', 'jojo-s-bizarre-adventure/giorno-giovanna', 'jojo-s-bizarre-adventure/trish-una', 'ataque-a-los-titanes/zeke-jaeger', 'ataque-a-los-titanes/titan-colosal', 'haikyuu/atsumu-miya', 'naruto/obito-uchiha', ...d.personajes.filter((_, i) => i % 17 === 5).map((p) => p.id)])]
 const l = muestra.map((id) => ({ p: d.personajes.find((p) => p.id === id), a: d.animes.find((a) => a.id === id.split('/')[0]) }))
 const t0 = Date.now()
 /** Apunta cada petición, para ver si AniList nos frena. */
@@ -63,6 +63,17 @@ try {
   const n = im.nombres()
   console.log(`\nImágenes: ${Object.keys(r).length} de ${l.length} en ${((Date.now() - t0) / 1000).toFixed(1)} s, y de paso ${Object.keys(n).length} en total`)
   console.log('Sin imagen:', l.filter(({ p }) => !r[p.id]).map(({ p }) => p.id).join(', '))
+  // Qué contesta AniList por los que no salen, para saber qué alias les falta.
+  await new Promise((s) => setTimeout(s, 60_000))
+  for (const { p } of l.filter(({ p }) => !r[p.id])) for (const search of [p.nombre, ...p.alias].slice(0, 2)) {
+    const query = 'query($s:String){Page(perPage:6){characters(search:$s,sort:[SEARCH_MATCH]){name{full alternative}media(perPage:3,sort:POPULARITY_DESC){nodes{title{romaji english}}}}}}'
+    const res = await fetch('https://graphql.anilist.co', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ query, variables: { s: search } }) })
+    const cs = (await res.json()).data?.Page?.characters ?? []
+    console.log(`? ${p.id} «${search}»: ${cs.map((c) => `${c.name.full} [${c.name.alternative}] (${c.media.nodes.map((m) => m.title.romaji)})`).join(' · ') || 'nada'}`)
+  }
+  const iguales = Object.entries(Object.groupBy(Object.entries(im.enlaces()), ([, u]) => u)).filter(([, v]) => v.length > 1)
+  console.log('Misma imagen para dos:', iguales.map(([, v]) => v.map(([id]) => id).join(' = ')).join(', ') || 'ninguna')
+  console.log('Sin imagen en los animes consultados:', d.personajes.filter((p) => !n[p.id] && Object.keys(n).some((id) => id.startsWith(`${p.anime}/`))).map((p) => p.id).join(', '))
   // Para repasarlos a ojo: los que en AniList no se llaman igual.
   const palabras = (s) => s.toLowerCase().split(/[^a-z]+/).filter((x) => x.length > 1).sort().join(' ')
   for (const [id, como] of Object.entries(n)) {

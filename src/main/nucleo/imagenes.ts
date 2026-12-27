@@ -23,11 +23,13 @@ const POR_PETICION = 8
 type Guardada = { url: string | null; cuando: number; /** nombre en AniList */ como?: string }
 type Titulo = { romaji: string | null; english: string | null }
 export type Candidato = { name: { full: string | null; alternative: (string | null)[] | null }; image: { large: string | null } | null }
-type Obra = { title: Titulo; characters?: { nodes: Candidato[] } | null }
+type Obra = { title: Titulo; characters?: { nodes: Candidato[] } | null; mas?: { nodes: Candidato[] } | null }
 type Pagina = { media?: Obra[]; characters?: (Candidato & { media: { nodes: Obra[] } | null })[] } | null
 
-/** Para comparar romanizaciones: «Tanjirou» = «Tanjiro», «Gokuu» = «Goku». */
-const palabras = (s: string) => normalizar(s).replace(/ou|oo/g, 'o').replace(/uu/g, 'u').replace(/aa/g, 'a').split(' ').filter((x) => x.length > 1 || s.length === 1)
+/** Para comparar romanizaciones («Tanjirou» = «Tanjiro», «Gokuu» = «Goku») y títulos en español («Androide 17»). */
+const TITULOS: Record<string, string> = { androide: 'android', doctor: 'dr', profesor: 'professor' }
+const palabras = (s: string) =>
+  normalizar(s).replace(/ou|oo/g, 'o').replace(/uu/g, 'u').replace(/aa/g, 'a').split(' ').filter((x) => x.length > 1 || s.length === 1 || /\d/.test(x)).map((x) => TITULOS[x] ?? x)
 const nombresDe = (p: Personaje) => [p.nombre, ...p.alias]
 
 const mismoAnime = (t: Titulo, a: Anime) => {
@@ -36,29 +38,41 @@ const mismoAnime = (t: Titulo, a: Anime) => {
 }
 
 /**
- * De los personajes de su anime, el que más se parece en el nombre. Tiene que coincidir algo que no compartan otros
- * de la lista: con solo el apellido, Madara Uchiha saldría con la cara de Sasuke. Mejor sin imagen que con otra.
+ * Cuánto se parece un nombre nuestro a uno de los suyos (0 = no es él). `suyo` es su nombre principal o un alias.
+ * Una palabra suelta dentro de un alias no vale: King saldría con la cara de Brook, que también es «Soul King».
  */
+function parecidoNombre(nuestro: string[], suyo: string[], principal: boolean, deOtros: Set<string>): number {
+  if (!nuestro.length || !suyo.length) return 0
+  const dentro = (a: string[], b: string[]) => a.every((x) => b.includes(x))
+  if (dentro(nuestro, suyo)) return dentro(suyo, nuestro) ? 20 : principal ? 19 : nuestro.length > 1 ? 10 : 0
+  // Lo que falta por coincidir no puede dejar dudas con otro de la lista: con solo el apellido, Madara sería Sasuke.
+  if (!nuestro.some((x) => suyo.includes(x) && !deOtros.has(x))) return 0
+  if (dentro(suyo, nuestro)) return 5
+  return principal && (nuestro[0] === suyo[0] || (nuestro.length > 1 && nuestro.at(-1) === suyo.at(-1))) ? 2 : 0
+}
+
+/** De los personajes de su anime, el que más se parece en el nombre. Mejor sin imagen que con la de otro. */
 export function elegirCandidato(p: Personaje, l: Candidato[], delAnime: Personaje[]): { url: string; como: string } | null {
-  const mias = new Set(nombresDe(p).flatMap(palabras))
+  const mios = nombresDe(p).map(palabras)
   const deOtros = new Set(delAnime.filter((q) => q.id !== p.id).flatMap((q) => nombresDe(q).flatMap(palabras)))
   let mejor: { url: string; como: string; n: number } | null = null
   for (const c of l) {
     const url = c.image?.large
     if (!url || !/^https:\/\//.test(url) || /default\.(jpg|png)$/.test(url)) continue
-    const suyas = new Set(palabras([c.name.full, ...(c.name.alternative ?? [])].filter(Boolean).join(' ')))
-    const comunes = [...mias].filter((x) => suyas.has(x))
-    const completo = nombresDe(p).some((n) => palabras(n).length > 0 && palabras(n).every((x) => suyas.has(x)))
-    if (!completo && !comunes.some((x) => !deOtros.has(x))) continue
-    // Entre dos iguales, el que tiene su nombre principal, no un alias.
-    const n = comunes.length + (completo ? 10 : 0) + palabras(c.name.full ?? '').filter((x) => mias.has(x)).length / 10
-    if (!mejor || n > mejor.n) mejor = { url, como: c.name.full ?? '', n }
+    // Entre dos iguales, el que lo tiene de nombre principal.
+    const n = Math.max(...[c.name.full, ...(c.name.alternative ?? [])].flatMap((s, i) => mios.map((m) => {
+      const v = parecidoNombre(m, palabras(s ?? ''), i === 0, deOtros)
+      return v && i === 0 ? v + 2 : v
+    })))
+    if (n && (!mejor || n > mejor.n)) mejor = { url, como: c.name.full ?? '', n }
   }
   return mejor && { url: mejor.url, como: mejor.como }
 }
 
 const PERSONAJE = 'name{full alternative}image{large}'
-const POR_ANIME = (q: string) => `Page(perPage:3){media(search:${q},type:ANIME,sort:[POPULARITY_DESC]){title{romaji english}characters(perPage:25,sort:[FAVOURITES_DESC]){nodes{${PERSONAJE}}}}}`
+/** AniList da 25 por página: dos páginas en la misma consulta, que los animes grandes tienen muchos personajes. */
+const CONOCIDOS = (pagina: number) => `characters(page:${pagina},perPage:25,sort:[FAVOURITES_DESC]){nodes{${PERSONAJE}}}`
+const POR_ANIME = (q: string) => `Page(perPage:3){media(search:${q},type:ANIME,sort:[POPULARITY_DESC]){title{romaji english}${CONOCIDOS(1)}mas:${CONOCIDOS(2)}}}`
 const POR_NOMBRE = (q: string) => `Page(perPage:8){characters(search:${q},sort:[SEARCH_MATCH,FAVOURITES_DESC]){${PERSONAJE} media(perPage:6,sort:POPULARITY_DESC){nodes{title{romaji english}}}}}`
 
 export class Imagenes {
@@ -70,7 +84,7 @@ export class Imagenes {
   private parado = 0
 
   constructor(dir: string, private f: typeof fetch = fetch) {
-    this.ruta = join(dir, 'imagenes-2.json')
+    this.ruta = join(dir, 'imagenes-3.json')
     const l = leerJson<Record<string, Guardada>>(this.ruta)
     this.guardadas = l && typeof l === 'object' ? l : {}
   }
@@ -127,7 +141,7 @@ export class Imagenes {
     const porAnime = async (preguntas: { a: Anime; q: string }[]) => {
       const paginas = await this.pedir(preguntas.map((x) => x.q), POR_ANIME)
       preguntas.forEach(({ a }, i) => {
-        const c = (paginas[i]?.media ?? []).filter((m) => mismoAnime(m.title, a)).flatMap((m) => m.characters?.nodes ?? [])
+        const c = (paginas[i]?.media ?? []).filter((m) => mismoAnime(m.title, a)).flatMap((m) => [...(m.characters?.nodes ?? []), ...(m.mas?.nodes ?? [])])
         if (c.length) vistos.add(a.id)
         const delAnime = suyos(a)
         for (const p of delAnime) probar(p, c, delAnime)
