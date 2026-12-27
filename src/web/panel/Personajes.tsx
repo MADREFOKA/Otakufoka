@@ -39,7 +39,7 @@ export function PanelPersonajes({ v, enviar }: { v: VistaControl; enviar: Enviar
           </button>
         </div>
       </div>
-      {ver === 'personajes' ? <Buscador d={d} alAbrir={setAbierto} /> : <Animes d={d} alAbrir={setAnime} />}
+      {ver === 'personajes' ? <Buscador d={d} enviar={enviar} alAbrir={setAbierto} /> : <Animes d={d} alAbrir={setAnime} />}
       {d.quitados.length > 0 && (
         <details className="panel p-4">
           <summary className="cursor-pointer font-semibold">Quitados de la lista ({d.quitados.length})</summary>
@@ -60,7 +60,37 @@ export function PanelPersonajes({ v, enviar }: { v: VistaControl; enviar: Enviar
   )
 }
 
-function Buscador({ d, alAbrir }: { d: DatosConImagenes; alAbrir: (p: Personaje) => void }) {
+/** Pide las imágenes de las fichas que se quedan un momento en pantalla (al pasar rápido no se piden). */
+function usePedirVisibles(enviar: Enviar, clave: unknown) {
+  const ref = useRef<HTMLUListElement>(null)
+  const pedidas = useRef(new Set<string>())
+  useEffect(() => {
+    if (!ref.current) return
+    const enPantalla = new Set<string>()
+    let t: ReturnType<typeof setTimeout>
+    const o = new IntersectionObserver((l) => {
+      for (const x of l) {
+        const id = (x.target as HTMLElement).dataset.pedir!
+        if (x.isIntersecting) enPantalla.add(id)
+        else enPantalla.delete(id)
+      }
+      clearTimeout(t)
+      t = setTimeout(() => {
+        const ids = [...enPantalla].filter((id) => !pedidas.current.has(id))
+        for (const id of ids) pedidas.current.add(id)
+        if (ids.length) enviar(null, { t: 'buscarImagenes', ids })
+      }, 500)
+    })
+    for (const x of ref.current.querySelectorAll('[data-pedir]')) o.observe(x)
+    return () => {
+      clearTimeout(t)
+      o.disconnect()
+    }
+  }, [enviar, clave])
+  return ref
+}
+
+function Buscador({ d, enviar, alAbrir }: { d: DatosConImagenes; enviar: Enviar; alAbrir: (p: Personaje) => void }) {
   const [texto, setTexto] = useState('')
   const [anime, setAnime] = useState('')
   const [fama, setFama] = useState(5)
@@ -87,6 +117,8 @@ function Buscador({ d, alAbrir }: { d: DatosConImagenes; alAbrir: (p: Personaje)
       .sort((a, b) => a.dificultad - b.dificultad || a.nombre.localeCompare(b.nombre, 'es'))
   }, [d, texto, anime, fama, soloMios, filtros, animes, mios])
   useEffect(() => setMax(POR_PAGINA), [texto, anime, fama, soloMios, filtros])
+  const visibles = useMemo(() => lista.slice(0, max), [lista, max])
+  const ref = usePedirVisibles(enviar, visibles)
   const hayFiltros = !!(texto || anime || fama < 5 || soloMios || Object.values(filtros).some(Boolean))
   return (
     <section className="panel space-y-4 p-5">
@@ -161,9 +193,9 @@ function Buscador({ d, alAbrir }: { d: DatosConImagenes; alAbrir: (p: Personaje)
         )}
       </div>
       {lista.length ? (
-        <ul className="grid gap-2 sm:grid-cols-2">
-          {lista.slice(0, max).map((p) => (
-            <li key={p.id}>
+        <ul ref={ref} className="grid gap-2 sm:grid-cols-2">
+          {visibles.map((p) => (
+            <li key={p.id} data-pedir={p.imagen || d.imagenes[p.id] ? undefined : p.id}>
               <button className="flex w-full items-center gap-3 rounded-lg border border-filo p-2 text-left hover:border-white/25" onClick={() => alAbrir(p)}>
                 <Imagen key={p.imagen ?? d.imagenes[p.id]} src={p.imagen ?? d.imagenes[p.id] ?? null} alt={p.nombre} className="size-12 shrink-0 rounded object-top text-xl" />
                 <span className="min-w-0 flex-1">
@@ -282,7 +314,7 @@ function Ficha({ p: inicial, d, enviar, alCerrar }: { p: Personaje; d: DatosConI
   const encontrada = d.imagenes[p.id]
   // Al abrir uno sin imagen, la app la busca.
   useEffect(() => {
-    if (!nuevo && !inicial.imagen && !encontrada) enviar(null, { t: 'buscarImagen', id: inicial.id })
+    if (!nuevo && !inicial.imagen && !encontrada) enviar(null, { t: 'buscarImagenes', ids: [inicial.id] })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   const src = p.imagen ?? encontrada ?? null

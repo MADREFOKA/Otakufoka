@@ -6,6 +6,11 @@ export type Nota = { version: string; fecha: string; cambios: string[] }
 
 export const NOTAS: Nota[] = [
   {
+    version: '0.2.1',
+    fecha: '2026-12-27',
+    cambios: ['La lista de «Animes y personajes» enseña las imágenes de los personajes que tienes en pantalla. La primera vez tardan un poco; después quedan guardadas en tu PC.'],
+  },
+  {
     version: '0.2.0',
     fecha: '2026-12-27',
     cambios: [

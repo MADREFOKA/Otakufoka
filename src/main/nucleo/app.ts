@@ -134,6 +134,25 @@ export async function arrancar(o: OpcionesApp) {
     }
   }
 
+  /**
+   * Imágenes para el buscador del panel: solo las que se están viendo, lo último primero. Van en grupos pequeños
+   * para que una partida que empiece a la vez no tenga que esperar a que terminen todas.
+   */
+  let porVer: string[] = []
+  let viendo = false
+  const verImagenes = async (ids: string[]) => {
+    porVer = [...new Set([...ids, ...porVer])].filter((id) => imagenes.conocida(id) === undefined).slice(0, 60)
+    if (viendo) return
+    viendo = true
+    while (porVer.length) {
+      const r = await buscarImagenes(porVer.splice(0, 6))
+      if (!Object.keys(r).length) continue
+      almacen.tocar()
+      motor.refrescar()
+    }
+    viendo = false
+  }
+
   const motor = new Motor({
     modulos: MODULOS,
     datos: () => almacen.datos,
@@ -151,13 +170,9 @@ export async function arrancar(o: OpcionesApp) {
       else if (a.t === 'guardarAnime' || a.t === 'guardarPersonaje' || a.t === 'quitarDato' || a.t === 'restaurarDato') {
         if (!almacen.cambiar(a)) avisar('No se ha podido guardar: revisa el nombre y el anime.')
         motor.refrescar()
-      } else if (a.t === 'buscarImagen')
-        void buscarImagenes([String(a.id)]).then((r) => {
-          if (!Object.keys(r).length) return
-          almacen.tocar()
-          motor.refrescar()
-        })
-      else if (a.t === 'abrirCarpeta') o.abrirCarpeta?.(a.cual === 'medios' ? dirMedios : dirUsuario)
+      } else if (a.t === 'buscarImagenes') {
+        if (Array.isArray(a.ids)) void verImagenes(a.ids.slice(0, 60).map(String))
+      } else if (a.t === 'abrirCarpeta') o.abrirCarpeta?.(a.cual === 'medios' ? dirMedios : dirUsuario)
       else if (a.t === 'atajoTecla') {
         const t = a.tecla === null ? null : limpiarTecla(a.tecla)
         if (atajo(String(a.id)) && (t || a.tecla === null)) {
