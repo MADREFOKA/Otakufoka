@@ -2,6 +2,8 @@ import '../comun/estilos.css'
 import { StrictMode, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { limpiarNombre } from '../../shared/sala'
+import type { VistaTorresJugador } from '../../shared/juegos/torres'
+import { Torres } from './Torres'
 import { Adivina, Impostor } from './Cartas'
 import { useColorPerfil } from '../comun/perfil'
 import type { VistaImpostorJugador } from '../../shared/juegos/impostor'
@@ -96,6 +98,8 @@ function Sala({ nombre, cambiarNombre }: { nombre: string; cambiarNombre: () => 
           </p>
         ) : vista.juego === 'impostor' && vista.privada ? (
           <Impostor v={vista.privada as VistaImpostorJugador} jugar={jugar} />
+        ) : vista.juego === 'torres' && vista.privada ? (
+          <Torres v={vista.privada as VistaTorresJugador} jugar={jugar} />
         ) : vista.juego === 'adivina' && vista.privada ? (
           <Adivina v={vista.privada as VistaAdivinaJugador} jugar={jugar} />
         ) : (

@@ -10,6 +10,7 @@ import { Inicio } from './Inicio'
 import { PanelChat } from './Chat'
 import { VistaPrevia } from './VistaPrevia'
 import { PanelDiseno } from './Diseno'
+import { PanelTorres } from './Torres'
 import { PanelPersonajes } from './Personajes'
 
 export type Enviar = (juego: string | null, a: unknown) => void
@@ -187,6 +188,7 @@ function Contenido({ v, estado, enviar }: { v: VistaControl; estado: EstadoConex
             <>
               {v.juego === null && <Inicio v={v} enviar={enviar} alVerPersonajes={() => setPagina('personajes')} />}
               {v.juego === 'impostor' && <PanelImpostor v={v} enviar={enviar} />}
+              {v.juego === 'torres' && <PanelTorres v={v} enviar={enviar} />}
               {v.juego === 'adivina' && <PanelAdivina v={v} enviar={enviar} />}
             </>
           )}
@@ -230,7 +232,7 @@ function Contenido({ v, estado, enviar }: { v: VistaControl; estado: EstadoConex
 }
 
 /** Grupos del menú lateral (por cómo se juega). */
-const GRUPOS = [{ nombre: 'Con los móviles', ids: ['impostor', 'adivina'] }]
+const GRUPOS = [{ nombre: 'Con los móviles', ids: ['impostor', 'adivina', 'torres'] }]
 
 /** Piloto de estado, como los de una mesa de realización: rojo = en directo (OBS), verde = conectado. */
 function Piloto({ encendido, rojo, aviso, titulo, children }: { encendido: boolean; rojo?: boolean; aviso?: boolean; titulo?: string; children: React.ReactNode }) {

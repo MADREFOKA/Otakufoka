@@ -72,7 +72,32 @@ describe('datos del usuario', () => {
     a.cambiar({ t: 'guardarAnime', anime: { id: 'mio-foca', nombre: 'Foca Z', alias: [] } })
     expect(a.cambiar({ t: 'guardarPersonaje', personaje: propio({ anime: 'mio-foca' }) })).toBe(true)
     a.cambiar({ t: 'quitarDato', id: 'mio-foca' })
-    expect(a.mios).toEqual({ animes: [], personajes: [], quitados: [] })
+    expect(a.mios).toEqual({ animes: [], personajes: [], cambios: {}, quitados: [], revisados: [] })
+  })
+  it('de los de la lista solo guarda lo que cambia, y lo demás se sigue actualizando', () => {
+    const dir = carpeta()
+    const a = nuevo(dir)
+    a.cambiar({ t: 'guardarPersonaje', personaje: { ...de('Gaara'), dificultad: 5 } })
+    expect(a.mios.cambios).toEqual({ 'naruto/gaara': { dificultad: 5 } })
+    a.cambiar({ t: 'revisado', id: 'naruto/gaara', si: true })
+    // Lista nueva, con otro dato corregido.
+    const otra = join(dir, 'otra.json')
+    writeFileSync(otra, JSON.stringify({ ...DATOS, personajes: DATOS.personajes.map((p) => (p.nombre === 'Gaara' ? { ...p, pelo: ['azul'] } : p)) }))
+    const b = new Almacen(dir, dir, otra)
+    b.cargarLocal()
+    expect(b.datos.personajes.find((p) => p.id === 'naruto/gaara')).toMatchObject({ dificultad: 5, pelo: ['azul'] })
+    expect(b.paraPanel().revisados).toEqual(['naruto/gaara'])
+    // Volver a su valor de siempre quita el cambio.
+    a.cambiar({ t: 'guardarPersonaje', personaje: de('Gaara') })
+    expect(a.mios.cambios).toEqual({})
+  })
+  it('lo guardado con la 0.5.0 (personajes enteros) se pasa a cambios', () => {
+    const dir = carpeta()
+    writeFileSync(join(dir, ARCHIVO_MIOS), JSON.stringify({ animes: [], quitados: [], personajes: [{ ...de('Gaara'), nombre: 'Gaara 2' }, { ...propio(), dificultad: 2 }] }))
+    const a = nuevo(dir)
+    expect(a.mios.cambios).toEqual({ 'naruto/gaara': { nombre: 'Gaara 2' } })
+    expect(a.mios.personajes.map((p) => p.id)).toEqual(['mio-1'])
+    expect(a.datos.personajes.find((p) => p.id === 'naruto/gaara')?.nombre).toBe('Gaara 2')
   })
   it('no acepta imágenes que no sean https o de Medios', () => {
     const a = nuevo(carpeta())

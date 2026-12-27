@@ -6,7 +6,7 @@
 import { existsSync, renameSync } from 'node:fs'
 import { join } from 'node:path'
 import {
-  cambiarMisDatos, datosVacios, limpiarMisDatos, mezclar, misDatosVacios, validarDatos,
+  cambiarMisDatos, datosVacios, limpiarMisDatos, mezclar, misDatosVacios, ponerAlDia, validarDatos,
   type AccionMisDatos, type Datos, type DatosPanel, type InfoDatos, type MisDatos,
 } from '../../shared/datos'
 import { escribirJson, leerJson } from './config'
@@ -30,6 +30,7 @@ export class Almacen {
   }
 
   private montar() {
+    this.mios = ponerAlDia(this.mios, this.base)
     this.datos = mezclar(this.base, this.mios)
     this.revision++
   }
@@ -42,7 +43,7 @@ export class Almacen {
   get info(): InfoDatos {
     return {
       origen: this.origen, generado: this.base.generado, personajes: this.datos.personajes.length, animes: this.datos.animes.length,
-      mios: this.mios.personajes.length, revision: this.revision, ...(this.error ? { error: this.error } : {}),
+      mios: this.mios.personajes.length + Object.keys(this.mios.cambios).length, revision: this.revision, ...(this.error ? { error: this.error } : {}),
     }
   }
 
@@ -105,7 +106,9 @@ export class Almacen {
     const nombre = (id: string) => this.base.personajes.find((x) => x.id === id)?.nombre ?? this.base.animes.find((x) => x.id === id)?.nombre
     return {
       ...this.datos,
-      mios: [...this.mios.animes, ...this.mios.personajes].map((x) => x.id),
+      mios: [...[...this.mios.animes, ...this.mios.personajes].map((x) => x.id), ...Object.keys(this.mios.cambios)],
+      revisados: this.mios.revisados,
+      misDatos: this.mios,
       quitados: this.mios.quitados.flatMap((id) => (nombre(id) ? [{ id, nombre: nombre(id)! }] : [])),
     }
   }

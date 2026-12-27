@@ -170,7 +170,7 @@ export async function arrancar(o: OpcionesApp) {
     },
     sistema: (a) => {
       if (a.t === 'actualizarDatos') void actualizarDatos()
-      else if (a.t === 'guardarAnime' || a.t === 'guardarPersonaje' || a.t === 'quitarDato' || a.t === 'restaurarDato') {
+      else if (a.t === 'guardarAnime' || a.t === 'guardarPersonaje' || a.t === 'revisado' || a.t === 'quitarDato' || a.t === 'restaurarDato') {
         if (!almacen.cambiar(a)) avisar('No se ha podido guardar: revisa el nombre y el anime.')
         motor.refrescar()
       } else if (a.t === 'buscarImagenes') {

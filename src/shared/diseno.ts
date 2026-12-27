@@ -117,6 +117,15 @@ export const ELEMENTOS: Record<string, Elemento[]> = {
     el('chat', 'Lo que vota el chat', 1520, 190, 360, 470),
     el('resultado', 'Resultado de la votación', cx(1000), 470, 1000, 300, 'centro'),
   ],
+  torres: [
+    el('estado', 'Turno', cx(900), 40, 900, 110),
+    el('torre1', 'Torre del primer equipo', 40, 1050, 360, 860, 'abajo'),
+    el('torre2', 'Torre del segundo equipo', 1520, 1050, 360, 860, 'abajo'),
+    el('fuera1', 'No entran (primer equipo)', 420, 1050, 300, 300, 'abajo'),
+    el('fuera2', 'No entran (segundo equipo)', 1200, 1050, 300, 300, 'abajo'),
+    el('ultimo', 'Último personaje', cx(440), 1050, 440, 200, 'abajo'),
+    el('final', 'Resultado de la ronda', cx(900), 480, 900, 480, 'centro'),
+  ],
   adivina: [
     el('jugadores', 'Jugadores y personajes', cx(1800), 1040, 1800, 330, 'abajo'),
     el('fin', 'Final', cx(900), 340, 900, 500, 'centro'),

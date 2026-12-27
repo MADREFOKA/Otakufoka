@@ -2,6 +2,8 @@ import '../comun/estilos.css'
 import './overlay.css'
 import { StrictMode, useEffect, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
+import type { VistaTorresPublica } from '../../shared/juegos/torres'
+import { OverlayTorres } from './Torres'
 import { OverlayAdivina, OverlayImpostor } from './Sala'
 import type { VistaImpostorPublica } from '../../shared/juegos/impostor'
 import type { VistaAdivinaPublica } from '../../shared/juegos/adivina'
@@ -69,6 +71,7 @@ function Overlay() {
   return (
     <Lienzo vista={vista}>
       {vista.juego === 'impostor' && vista.publica ? <OverlayImpostor v={vista.publica as VistaImpostorPublica} /> : null}
+      {vista.juego === 'torres' && vista.publica ? <OverlayTorres v={vista.publica as VistaTorresPublica} /> : null}
       {vista.juego === 'adivina' && vista.publica ? <OverlayAdivina v={vista.publica as VistaAdivinaPublica} /> : null}
     </Lienzo>
   )

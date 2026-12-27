@@ -243,7 +243,7 @@ export function Historial({ v, enviar }: { v: VistaControl; enviar: Enviar }) {
           ))}
         </ul>
       ) : (
-        <p className="text-niebla">Aquí aparecen las partidas de El impostor y Adivina el personaje al terminarlas.</p>
+        <p className="text-niebla">Aquí aparecen las partidas de El impostor, Adivina el personaje y Las torres al terminarlas.</p>
       )}
     </section>
   )
