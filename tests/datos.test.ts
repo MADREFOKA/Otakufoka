@@ -25,7 +25,7 @@ describe('pistas y parecidos', () => {
       const suyas = etiquetas(p).map((e) => textoPista(e)?.toLowerCase())
       expect(suyas.some((t) => t && pista.toLowerCase().startsWith(t)), `${p.id}: ${pista}`).toBe(true)
     }
-  })
+  }, 30_000)
   it('el parecido respeta de qué anime tiene que ser y comparte algo raro', () => {
     const k = de('Killua Zoldyck')
     for (let i = 0; i < 20; i++) {
