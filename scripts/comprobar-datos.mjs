@@ -50,8 +50,15 @@ const { Imagenes } = await import(`data:text/javascript;base64,${Buffer.from(out
 const muestra = [...new Set(['dragon-ball/son-goku', 'inazuma-eleven/mark-evans', 'los-caballeros-del-zodiaco/seiya-de-pegaso', 'pokemon/ash-ketchum', ...d.personajes.filter((_, i) => i % 17 === 5).map((p) => p.id)])]
 const l = muestra.map((id) => ({ p: d.personajes.find((p) => p.id === id), a: d.animes.find((a) => a.id === id.split('/')[0]) }))
 const t0 = Date.now()
+/** Apunta cada petición, para ver si AniList nos frena. */
+const vigilada = async (u, i) => {
+  const a = Date.now()
+  const r = await fetch(u, i)
+  console.log(`  petición a los ${((a - t0) / 1000).toFixed(1)} s: HTTP ${r.status}, ${Date.now() - a} ms, ${Object.keys(JSON.parse(i.body).variables).length} nombres, quedan ${r.headers.get('x-ratelimit-remaining')}, espera ${r.headers.get('retry-after')}`)
+  return r
+}
 try {
-  const r = await new Imagenes(mkdtempSync(join(tmpdir(), 'otk-'))).buscar(l)
+  const r = await new Imagenes(mkdtempSync(join(tmpdir(), 'otk-')), vigilada).buscar(l)
   console.log(`\nImágenes: ${Object.keys(r).length} de ${l.length} en ${((Date.now() - t0) / 1000).toFixed(1)} s`)
   for (const id of muestra) console.log(`${id}: ${r[id] ?? '—'}`)
 } catch (e) {
