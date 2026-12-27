@@ -47,7 +47,7 @@ console.log(`\nNo encontrados por su nombre (${no.length}):\n${no.join('\n')}`)
 const { outputFiles } = await build({ entryPoints: ['src/main/nucleo/imagenes.ts'], bundle: true, write: false, format: 'esm', platform: 'node' })
 const { Imagenes } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString('base64')}`)
 // Lo que carga una pantalla del buscador: unos 40, repartidos por la lista.
-const muestra = [...new Set(['dragon-ball/son-goku', 'inazuma-eleven/mark-evans', 'los-caballeros-del-zodiaco/seiya-de-pegaso', 'pokemon/ash-ketchum', ...d.personajes.filter((_, i) => i % 17 === 5).map((p) => p.id)])]
+const muestra = [...new Set(['dragon-ball/son-goku', 'inazuma-eleven/mark-evans', 'los-caballeros-del-zodiaco/seiya-de-pegaso', 'pokemon/ash-ketchum', 'pokemon/mewtwo', 'one-piece/king', 'one-piece/gol-d-roger', 'dragon-ball/gogeta', 'dragon-ball/chichi', 'my-hero-academia/stain', 'jojo-s-bizarre-adventure/giorno-giovanna', 'jojo-s-bizarre-adventure/trish-una', 'ataque-a-los-titanes/zeke-jaeger', 'ataque-a-los-titanes/titan-colosal', 'haikyuu/atsumu-miya', 'naruto/obito-uchiha', ...d.personajes.filter((_, i) => i % 17 === 5).map((p) => p.id)])]
 const l = muestra.map((id) => ({ p: d.personajes.find((p) => p.id === id), a: d.animes.find((a) => a.id === id.split('/')[0]) }))
 const t0 = Date.now()
 /** Apunta cada petición, para ver si AniList nos frena. */

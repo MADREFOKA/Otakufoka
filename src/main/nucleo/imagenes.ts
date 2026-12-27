@@ -44,7 +44,7 @@ const mismoAnime = (t: Titulo, a: Anime) => {
 function parecidoNombre(nuestro: string[], suyo: string[], principal: boolean, deOtros: Set<string>): number {
   if (!nuestro.length || !suyo.length) return 0
   const dentro = (a: string[], b: string[]) => a.every((x) => b.includes(x))
-  if (dentro(nuestro, suyo)) return dentro(suyo, nuestro) ? 20 : principal || nuestro.length > 1 ? 10 : 0
+  if (dentro(nuestro, suyo)) return dentro(suyo, nuestro) ? 20 : principal ? 19 : nuestro.length > 1 ? 10 : 0
   // Lo que falta por coincidir no puede dejar dudas con otro de la lista: con solo el apellido, Madara sería Sasuke.
   if (!nuestro.some((x) => suyo.includes(x) && !deOtros.has(x))) return 0
   if (dentro(suyo, nuestro)) return 5
@@ -62,7 +62,7 @@ export function elegirCandidato(p: Personaje, l: Candidato[], delAnime: Personaj
     // Entre dos iguales, el que lo tiene de nombre principal.
     const n = Math.max(...[c.name.full, ...(c.name.alternative ?? [])].flatMap((s, i) => mios.map((m) => {
       const v = parecidoNombre(m, palabras(s ?? ''), i === 0, deOtros)
-      return v && i === 0 ? v + 1 : v
+      return v && i === 0 ? v + 2 : v
     })))
     if (n && (!mejor || n > mejor.n)) mejor = { url, como: c.name.full ?? '', n }
   }
