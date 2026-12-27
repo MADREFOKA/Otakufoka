@@ -6,6 +6,31 @@ import { Caja } from './diseno'
 
 const acento = { background: 'var(--c-acento)', color: 'var(--c-panel-solido)', borderColor: 'var(--c-acento)' }
 
+/** Los más votados por el chat, con el número que hay que escribir. */
+function VotoChat({ v }: { v: VistaImpostorPublica }) {
+  const c = v.chat!
+  const fin = !!v.ganan
+  const filas = v.jugadores.map((j, i) => ({ ...j, i, n: c.votos[i] })).filter((j) => fin || !j.fuera)
+  const max = Math.max(1, ...c.votos)
+  return (
+    <div className="ov-panel ov-entra space-y-2.5 px-5 py-4">
+      <p className="ov-titulo text-[30px]">{fin ? (c.acierto === null ? 'El chat no se decide' : c.acierto ? '¡El chat ha acertado!' : 'El chat se ha equivocado') : '¿Quién es el impostor?'}</p>
+      {!fin && <p className="ov-suave text-[19px] font-semibold leading-tight">{v.fase === 'resultado' ? 'Se vuelve a votar en la próxima ronda' : 'Escribe su número en el chat'}</p>}
+      <ul className="space-y-1.5">
+        {filas.map((j) => (
+          <li key={j.i} className="relative flex items-center gap-2.5 overflow-hidden rounded px-2 py-0.5">
+            <span className="absolute inset-y-0 left-0 rounded opacity-30 transition-[width] duration-500" style={{ width: `${(j.n / max) * 100}%`, background: j.impostor ? 'var(--c-fallo)' : 'var(--c-acento)' }} />
+            <span className="ov-titulo ov-acento relative w-7 text-[26px]">{j.i + 1}</span>
+            <span className="relative min-w-0 flex-1 truncate text-[20px] font-semibold">{j.nombre}</span>
+            <span className="relative text-[20px] font-bold tabular-nums">{c.total ? Math.round((j.n / c.total) * 100) : 0} %</span>
+          </li>
+        ))}
+      </ul>
+      <p className="ov-suave text-[17px]">{c.total === 1 ? '1 voto' : `${c.total} votos`}</p>
+    </div>
+  )
+}
+
 export function OverlayImpostor({ v }: { v: VistaImpostorPublica }) {
   if (v.fase === 'lobby') return null
   const nombre = (i: number | null) => (i === null ? '' : v.jugadores[i]?.nombre ?? '')
@@ -29,6 +54,7 @@ export function OverlayImpostor({ v }: { v: VistaImpostorPublica }) {
           </p>
         </div>
       </Caja>
+      <Caja id="chat">{v.chat ? <VotoChat v={v} /> : null}</Caja>
       <Caja id="jugadores">
         <div className="flex flex-wrap justify-center gap-2.5">
           {v.jugadores.map((j, i) => (
@@ -37,6 +63,7 @@ export function OverlayImpostor({ v }: { v: VistaImpostorPublica }) {
               className={`ov-panel flex items-center gap-2 px-5 py-3 transition ${j.fuera ? 'opacity-40' : ''}`}
               style={j.impostor ? { borderColor: 'var(--c-fallo)' } : v.habla === i ? { borderColor: 'var(--c-acento)' } : undefined}
             >
+              {v.chat && <span className="ov-titulo ov-acento text-[26px]">{i + 1}</span>}
               <span className={`ov-titulo text-[30px] ${j.fuera ? 'line-through' : ''}`}>{j.nombre}</span>
               {j.votado && <span className="ov-letra size-8 text-[18px]" style={acento}>✓</span>}
               {j.impostor && <span className="font-[Barlow_Condensed] text-[20px] font-bold uppercase" style={{ color: 'var(--c-fallo)' }}>impostor</span>}

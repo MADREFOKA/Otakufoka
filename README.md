@@ -6,6 +6,8 @@ App de juegos de anime para stream o vídeos, para jugar varios con el móvil. E
 - **Overlay para OBS**: una fuente de navegador transparente que va encima de las cámaras.
 - **Página para los móviles** de los jugadores, por la wifi o por internet.
 - **Dos juegos**: El impostor y Adivina el personaje.
+- **Más de 600 personajes de más de 60 animes**, con pelo, poder, arma, oficio… para jugar por temas. Puedes añadir los tuyos.
+- **Chat de Twitch y Kick**: vota quién cree que es el impostor.
 
 ## Usarla
 

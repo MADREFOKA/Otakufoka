@@ -6,6 +6,14 @@ export type Nota = { version: string; fecha: string; cambios: string[] }
 
 export const NOTAS: Nota[] = [
   {
+    version: '0.5.0',
+    fecha: '2026-12-27',
+    cambios: [
+      'El impostor: el chat de Twitch y Kick puede votar quién cree que es, escribiendo el número o el nombre del jugador. Un voto por persona, y puede cambiarlo. No cuenta para la partida; al final OBS dice si el chat ha acertado.',
+      'El recuadro del chat se coloca en «Diseño de OBS», y el resultado queda en el historial.',
+    ],
+  },
+  {
     version: '0.4.0',
     fecha: '2026-12-27',
     cambios: ['Ya se puede conectar Twitch (página «Chat»): entras con la cuenta de tu canal y un código. La app solo pide permiso para leer el chat.', 'Adivina el personaje en OBS: con muchos jugadores las cartas se ajustan para caber abajo, y el orden final ya no las tapa.'],

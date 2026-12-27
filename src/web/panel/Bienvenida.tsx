@@ -293,7 +293,7 @@ const PARADAS: { sel: string; titulo: string; texto: string }[] = [
   { sel: '[data-tour="previa"]', titulo: 'Salida de OBS', texto: 'Lo que está saliendo ahora en el directo. Los cuadros son la parte transparente, donde se ven tus cámaras.' },
   { sel: '[data-tour="diseno"]', titulo: 'Diseño de OBS', texto: 'Mueve y cambia el tamaño de cada cosa del overlay, como en OBS, y elige colores y transparencia.' },
   { sel: '[data-tour="personajes"]', titulo: 'Animes y personajes', texto: 'Busca y filtra por pelo, poder, arma y más. Aquí añades los tuyos y corriges los que no te gusten.' },
-  { sel: '[data-tour="chat"]', titulo: 'Chat', texto: 'Conecta Twitch y Kick para ver el chat de los dos en un solo sitio. Hay un simulador para probar sin directo.' },
+  { sel: '[data-tour="chat"]', titulo: 'Chat', texto: 'Conecta Twitch y Kick para ver los dos chats juntos y que voten en El impostor quién creen que es. Hay un simulador para probar sin directo.' },
   { sel: '[data-tour="indice"]', titulo: 'Ajustes', texto: 'En Inicio tienes tu perfil, la tablet, los móviles, los atajos, la copia de seguridad y el historial.' },
 ]
 
