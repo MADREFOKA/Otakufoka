@@ -111,7 +111,7 @@ export async function arrancar(o: OpcionesApp) {
   }
 
   /** Imágenes de unos personajes: las guardadas y, si hay red, las que falten. Si falla, se juega sin ellas. */
-  const buscarImagenes = async (ids: string[]): Promise<Record<string, string>> => {
+  const buscarImagenes = async (ids: string[], aFondo = true): Promise<Record<string, string>> => {
     const l = ids.flatMap((id) => {
       const p = almacen.datos.personajes.find((x) => x.id === id)
       const a = almacen.datos.animes.find((x) => x.id === p?.anime)
@@ -119,7 +119,7 @@ export async function arrancar(o: OpcionesApp) {
     })
     if (o.red === false) return Object.fromEntries(l.flatMap(({ p }) => (imagenes.conocida(p.id) ? [[p.id, imagenes.conocida(p.id)!]] : [])))
     try {
-      return await imagenes.buscar(l, almacen.datos.personajes)
+      return await imagenes.buscar(l, almacen.datos.personajes, aFondo)
     } catch (e) {
       console.warn('[imagenes]', (e as Error).message)
       return {}
@@ -136,14 +136,20 @@ export async function arrancar(o: OpcionesApp) {
     porVer = [...new Set([...ids, ...porVer])].filter((id) => imagenes.conocida(id) === undefined).slice(0, 60)
     if (viendo) return
     viendo = true
-    while (porVer.length) {
+    // Los que no están entre los más conocidos de su anime cuestan más: se dejan para el final.
+    let dificiles: string[] = []
+    while (porVer.length || dificiles.length) {
       if (!imagenes.hayHueco()) {
         await new Promise((r) => setTimeout(r, 1000))
         continue
       }
       // Al preguntar por un anime llegan también las de sus otros personajes.
-      porVer = porVer.filter((id) => imagenes.conocida(id) === undefined)
-      const r = await buscarImagenes(porVer.splice(0, 6))
+      const pendiente = (id: string) => imagenes.conocida(id) === undefined
+      porVer = porVer.filter(pendiente)
+      const aFondo = !porVer.length
+      const grupo = aFondo ? dificiles.splice(0, 4) : porVer.splice(0, 6)
+      const r = await buscarImagenes(grupo, aFondo)
+      if (!aFondo) dificiles = [...new Set([...dificiles, ...grupo.filter(pendiente)])].slice(-60)
       if (!Object.keys(r).length) continue
       almacen.tocar()
       motor.refrescar()

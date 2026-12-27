@@ -104,15 +104,15 @@ export class Imagenes {
 
   /**
    * Busca las que falten de `l` y devuelve las encontradas. `todos`: la lista entera, para aprovechar la respuesta
-   * de un anime con los demás personajes suyos.
+   * de un anime con los demás personajes suyos. Sin `aFondo` solo se pregunta por anime.
    */
-  buscar(l: { p: Personaje; a: Anime }[], todos: Personaje[]): Promise<Record<string, string>> {
-    const r = this.cola.then(() => this.buscarYa(l, todos))
+  buscar(l: { p: Personaje; a: Anime }[], todos: Personaje[], aFondo = true): Promise<Record<string, string>> {
+    const r = this.cola.then(() => this.buscarYa(l, todos, aFondo))
     this.cola = r.catch(() => {})
     return r
   }
 
-  private async buscarYa(l: { p: Personaje; a: Anime }[], todos: Personaje[]) {
+  private async buscarYa(l: { p: Personaje; a: Anime }[], todos: Personaje[], aFondo: boolean) {
     const faltan = () => l.filter(({ p }) => this.conocida(p.id) === undefined)
     const suyos = (a: Anime) => todos.filter((p) => p.anime === a.id)
     const probar = (p: Personaje, c: Candidato[], delAnime: Personaje[]) => {
@@ -137,12 +137,12 @@ export class Imagenes {
     await porAnime(animes().filter((a) => !vistos.has(a.id)).flatMap((a) => a.alias.slice(0, 2).map((q) => ({ a, q }))))
 
     // 2. Los que no están entre los más conocidos de su anime, por su nombre y luego por los otros.
-    for (const ronda of [0, 1]) {
+    for (const ronda of aFondo ? [0, 1] : []) {
       const preguntas = faltan().flatMap((x) => nombresDe(x.p).slice(ronda, ronda + 1).map((q) => ({ ...x, q })))
       const paginas = await this.pedir(preguntas.map((x) => x.q), POR_NOMBRE)
       preguntas.forEach(({ p, a }, i) => probar(p, (paginas[i]?.characters ?? []).filter((c) => c.media?.nodes.some((m) => mismoAnime(m.title, a))), suyos(a)))
     }
-    for (const { p } of faltan()) this.guardadas[p.id] = { url: null, cuando: Date.now() }
+    if (aFondo) for (const { p } of faltan()) this.guardadas[p.id] = { url: null, cuando: Date.now() }
     escribirJson(this.ruta, this.guardadas)
     return Object.fromEntries(l.flatMap(({ p }) => (this.conocida(p.id) ? [[p.id, this.conocida(p.id)!]] : [])))
   }
