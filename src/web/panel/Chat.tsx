@@ -52,11 +52,11 @@ function Twitch({ e, listo, enviar }: { e: EstadoConexion; listo: boolean; envia
         </div>
       ) : e.estado === 'desconectado' ? (
         <>
-          <p className="text-niebla">El bot lee y escribe en el chat con la cuenta del canal, y puede dar timeouts.</p>
+          <p className="text-niebla">Entras con la cuenta de tu canal y la app lee el chat. No escribe ni modera.</p>
           <button className="boton boton-principal" disabled={!listo} onClick={() => enviar(null, { t: 'twitchConectar' })}>
             Conectar Twitch
           </button>
-          {!listo && <p className="text-sm text-oro">Aún no disponible: falta el Client ID de Twitch de Otakufoka. Mientras tanto, prueba con el simulador.</p>}
+          {!listo && <p className="text-sm text-oro">Falta el Client ID de Twitch en los ajustes.</p>}
         </>
       ) : (
         <div className="flex flex-wrap gap-2">
@@ -114,7 +114,7 @@ function Kick({ e, enviar }: { e: VistaControl['sistema']['chat']['kick']; envia
           </button>
         )}
       </form>
-      <p className="text-sm text-niebla">Solo lectura: en Kick los timeouts se hacen a mano.</p>
+      <p className="text-sm text-niebla">Solo lee el chat; no hace falta iniciar sesión.</p>
       {error && <p className="text-sm text-oro">{error}</p>}
     </section>
   )

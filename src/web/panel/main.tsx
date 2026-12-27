@@ -72,7 +72,7 @@ function Panel() {
   return <Contenido v={vista} estado={estado} enviar={enviar} />
 }
 
-/** El último aviso del núcleo (timeout hecho, fallo…), unos segundos. */
+/** El último aviso del núcleo (algo que ha fallado), unos segundos. */
 function Avisos({ avisos }: { avisos: VistaControl['sistema']['avisos'] }) {
   const ultimo = avisos.at(-1)
   const [visto, setVisto] = useState(0)

@@ -118,6 +118,6 @@ export const ELEMENTOS: Record<string, Elemento[]> = {
   ],
   adivina: [
     el('jugadores', 'Jugadores y personajes', cx(1800), 1040, 1800, 330, 'abajo'),
-    el('fin', 'Final', cx(900), 480, 900, 500, 'centro'),
+    el('fin', 'Final', cx(900), 340, 900, 500, 'centro'),
   ],
 }

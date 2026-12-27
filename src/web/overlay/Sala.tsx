@@ -80,13 +80,16 @@ export function OverlayImpostor({ v }: { v: VistaImpostorPublica }) {
 
 export function OverlayAdivina({ v }: { v: VistaAdivinaPublica }) {
   if (v.fase === 'lobby') return null
+  // Hasta 12 caben en una fila (más pequeños); con más, dos filas de cartas bajas.
+  const n = v.jugadores.length
+  const ancho = n > 12 ? 140 : Math.min(200, Math.floor((1800 - 12 * (n - 1)) / n))
   const ganadores = [...v.jugadores].filter((j) => j.acertado !== null).sort((a, b) => a.acertado! - b.acertado!)
   return (
     <>
       <Caja id="jugadores">
         <div className="flex flex-wrap items-end justify-center gap-3">
           {v.jugadores.map((j, i) => (
-            <div key={i} className="ov-entra flex w-[200px] flex-col items-center gap-1.5">
+            <div key={i} className="ov-entra flex flex-col items-center gap-1.5" style={{ width: ancho }}>
               <div className="ov-panel relative w-full overflow-hidden p-0" style={v.turno === i ? { borderColor: 'var(--c-acento)' } : j.acertado !== null ? { borderColor: 'var(--c-acierto)' } : undefined}>
                 {j.personaje ? (
                   <Imagen src={j.personaje.imagen} alt={j.personaje.nombre} className="aspect-[3/4] w-full text-6xl" />
@@ -111,11 +114,14 @@ export function OverlayAdivina({ v }: { v: VistaAdivinaPublica }) {
         {v.fase === 'fin' && ganadores.length ? (
           <div className="ov-panel ov-entra space-y-3 px-10 py-8 text-center">
             <p className="ov-etiqueta">Orden de aciertos</p>
-            {ganadores.map((j) => (
-              <p key={j.nombre} className="ov-titulo text-[44px]">
-                <span className="ov-acento">{j.acertado}º</span> {j.nombre}
-              </p>
-            ))}
+            {/* Los 10 primeros (las cartas llevan el puesto de todos), en dos columnas si son muchos. */}
+            <div className={ganadores.length > 6 ? 'columns-2 gap-10 text-left' : ''}>
+              {ganadores.slice(0, 10).map((j) => (
+                <p key={j.nombre} className="ov-titulo mb-2 truncate text-[44px]">
+                  <span className="ov-acento">{j.acertado}º</span> {j.nombre}
+                </p>
+              ))}
+            </div>
           </div>
         ) : null}
       </Caja>

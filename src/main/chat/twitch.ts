@@ -1,16 +1,15 @@
 /**
- * Twitch: entrar con el «código de dispositivo» (sin secreto en la app), leer el chat por EventSub (WebSocket)
- * y escribir y dar timeouts con la API Helix. Sustituye a tmi.js: los comandos por IRC (/timeout) dejaron de
- * funcionar en 2023.
+ * Twitch: entrar con el «código de dispositivo» (sin secreto en la app) y leer el chat por EventSub (WebSocket).
+ * Solo lee: ningún juego escribe ni modera, así que no se piden esos permisos.
  *
  * Docs: dev.twitch.tv/docs/authentication/getting-tokens-oauth (Device Code Grant Flow),
- * dev.twitch.tv/docs/eventsub/handling-websocket-events, dev.twitch.tv/docs/api/reference (Ban User, Send Chat Message).
+ * dev.twitch.tv/docs/eventsub/handling-websocket-events.
  */
 import WebSocket from 'ws'
 import type { EstadoConexion, MensajeChat } from '../../shared/chat'
 import type { Cofre } from './cofre'
 
-export const SCOPES = ['user:read:chat', 'user:write:chat', 'moderator:manage:banned_users']
+export const SCOPES = ['user:read:chat']
 
 export type UrlsTwitch = { id: string; api: string; eventsub: string }
 export const URLS_TWITCH: UrlsTwitch = {
@@ -334,31 +333,5 @@ export class ConectorTwitch {
       streamer: String(ev.chatter_user_id) === this.token?.userId,
       cuando: Date.now(),
     })
-  }
-
-  // ── Acciones ─────────────────────────────────────────────────────────────────────────────────────────────────
-
-  async decir(texto: string): Promise<boolean> {
-    if (!this.token?.userId) return false
-    const r = await this.helix('/chat/messages', {
-      method: 'POST',
-      body: JSON.stringify({ broadcaster_id: this.token.userId, sender_id: this.token.userId, message: texto.slice(0, 500) }),
-    }).catch(() => null)
-    return !!r?.ok
-  }
-
-  /** Timeout de `segundos` (1 s a 2 semanas). Devuelve el error, o null si fue bien. */
-  async timeout(usuarioId: string, segundos: number, motivo = ''): Promise<string | null> {
-    if (!this.token?.userId) return 'Twitch no está conectado.'
-    const t = this.token
-    const duracion = Math.max(1, Math.min(1_209_600, Math.round(segundos)))
-    const r = await this.helix(`/moderation/bans?broadcaster_id=${t.userId}&moderator_id=${t.userId}`, {
-      method: 'POST',
-      body: JSON.stringify({ data: { user_id: usuarioId, duration: duracion, reason: motivo.slice(0, 500) } }),
-    }).catch(() => null)
-    if (r?.ok) return null
-    if (!r) return 'Sin conexión con Twitch.'
-    const j = (await r.json().catch(() => ({}))) as { message?: string }
-    return `Twitch no ha aplicado el timeout (${r.status}${j.message ? `: ${j.message}` : ''}).`
   }
 }

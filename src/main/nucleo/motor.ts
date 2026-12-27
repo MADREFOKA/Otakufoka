@@ -26,7 +26,7 @@ export type OpcionesMotor = {
   guardado?: Partial<EstadoApp> | null
   azar?: () => number
   ahora?: () => number
-  /** Lo que piden los juegos hacer fuera (timeouts, historial…). */
+  /** Lo que piden los juegos hacer fuera (imágenes, historial…). */
   efectos?: (juego: string, efectos: Efecto[]) => void
   /** Acciones de sistema que no son del motor (actualizar datos, PIN nuevo…). */
   sistema?: (a: AccionSistema) => void
