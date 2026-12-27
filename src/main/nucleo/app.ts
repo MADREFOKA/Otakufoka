@@ -119,7 +119,7 @@ export async function arrancar(o: OpcionesApp) {
     })
     if (o.red === false) return Object.fromEntries(l.flatMap(({ p }) => (imagenes.conocida(p.id) ? [[p.id, imagenes.conocida(p.id)!]] : [])))
     try {
-      return await imagenes.buscar(l)
+      return await imagenes.buscar(l, almacen.datos.personajes)
     } catch (e) {
       console.warn('[imagenes]', (e as Error).message)
       return {}
@@ -137,7 +137,13 @@ export async function arrancar(o: OpcionesApp) {
     if (viendo) return
     viendo = true
     while (porVer.length) {
-      const r = await buscarImagenes(porVer.splice(0, 15))
+      if (!imagenes.hayHueco()) {
+        await new Promise((r) => setTimeout(r, 1000))
+        continue
+      }
+      // Al preguntar por un anime llegan también las de sus otros personajes.
+      porVer = porVer.filter((id) => imagenes.conocida(id) === undefined)
+      const r = await buscarImagenes(porVer.splice(0, 6))
       if (!Object.keys(r).length) continue
       almacen.tocar()
       motor.refrescar()

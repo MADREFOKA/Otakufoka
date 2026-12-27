@@ -58,9 +58,17 @@ const vigilada = async (u, i) => {
   return r
 }
 try {
-  const r = await new Imagenes(mkdtempSync(join(tmpdir(), 'otk-')), vigilada).buscar(l)
-  console.log(`\nImágenes: ${Object.keys(r).length} de ${l.length} en ${((Date.now() - t0) / 1000).toFixed(1)} s`)
-  for (const id of muestra) console.log(`${id}: ${r[id] ?? '—'}`)
+  const im = new Imagenes(mkdtempSync(join(tmpdir(), 'otk-')), vigilada)
+  const r = await im.buscar(l, d.personajes)
+  const n = im.nombres()
+  console.log(`\nImágenes: ${Object.keys(r).length} de ${l.length} en ${((Date.now() - t0) / 1000).toFixed(1)} s, y de paso ${Object.keys(n).length} en total`)
+  console.log('Sin imagen:', l.filter(({ p }) => !r[p.id]).map(({ p }) => p.id).join(', '))
+  // Para repasarlos a ojo: los que en AniList no se llaman igual.
+  const palabras = (s) => s.toLowerCase().split(/[^a-z]+/).filter((x) => x.length > 1).sort().join(' ')
+  for (const [id, como] of Object.entries(n)) {
+    const p = d.personajes.find((x) => x.id === id)
+    if (palabras(p.nombre) !== palabras(como)) console.log(`~ ${id} = ${como}`)
+  }
 } catch (e) {
   console.log(`\nImágenes: ${e.message}`)
 }
