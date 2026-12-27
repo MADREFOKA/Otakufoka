@@ -123,6 +123,15 @@ describe('imágenes', () => {
     const kimetsu = DATOS.personajes.filter((p) => p.anime === 'kimetsu-no-yaiba')
     expect(elegirCandidato(de('Tanjiro Kamado'), [c('Nezuko Kamado', 'https://x/2.jpg'), c('Tanjirou Kamado', 'https://x/3.jpg')], kimetsu)?.url).toBe('https://x/3.jpg')
     expect(elegirCandidato(de('Madara Uchiha'), [c('Sasuke Uchiha', 'https://x/s.jpg')], naruto)).toBeNull()
+    // Una palabra suelta de un alias, o un apellido que en otro es el nombre, no bastan.
+    const suelto = (n: string, a: string[]): Candidato => ({ name: { full: n, alternative: a }, image: { large: 'https://x/z.jpg' } })
+    const op = DATOS.personajes.filter((p) => p.anime === 'one-piece')
+    const el = (id: string) => DATOS.personajes.find((p) => p.id === id)!
+    expect(elegirCandidato(el('one-piece/king'), [suelto('Brook', ['Soul King'])], op)).toBeNull()
+    expect(elegirCandidato(el('one-piece/caesar-clown'), [suelto('Buggy', ['Buggy the Clown'])], op)).toBeNull()
+    expect(elegirCandidato(el('naruto/kaguya-otsutsuki'), [suelto('Kimimaro Kaguya', [])], naruto)).toBeNull()
+    expect(elegirCandidato(el('one-piece/monkey-d-garp'), [suelto('Garp', [])], op)).not.toBeNull()
+    expect(elegirCandidato(el('dragon-ball/androide-17'), [suelto('Jinzouningen 17-gou', ['Android 17'])], DATOS.personajes)).not.toBeNull()
   })
   it('una consulta por anime sirve para todos los suyos; los que falten, por su nombre; y no repite', async () => {
     const consultas: string[] = []

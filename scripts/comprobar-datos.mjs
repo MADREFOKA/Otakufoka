@@ -63,6 +63,9 @@ try {
   const n = im.nombres()
   console.log(`\nImágenes: ${Object.keys(r).length} de ${l.length} en ${((Date.now() - t0) / 1000).toFixed(1)} s, y de paso ${Object.keys(n).length} en total`)
   console.log('Sin imagen:', l.filter(({ p }) => !r[p.id]).map(({ p }) => p.id).join(', '))
+  const iguales = Object.entries(Object.groupBy(Object.entries(im.enlaces()), ([, u]) => u)).filter(([, v]) => v.length > 1)
+  console.log('Misma imagen para dos:', iguales.map(([, v]) => v.map(([id]) => id).join(' = ')).join(', ') || 'ninguna')
+  console.log('Sin imagen en los animes consultados:', d.personajes.filter((p) => !n[p.id] && Object.keys(n).some((id) => id.startsWith(`${p.anime}/`))).map((p) => p.id).join(', '))
   // Para repasarlos a ojo: los que en AniList no se llaman igual.
   const palabras = (s) => s.toLowerCase().split(/[^a-z]+/).filter((x) => x.length > 1).sort().join(' ')
   for (const [id, como] of Object.entries(n)) {
