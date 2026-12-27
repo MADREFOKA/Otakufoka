@@ -1,0 +1,56 @@
+# Compila el instalador de Windows y lo sube a Releases.
+# Con cada PR deja el .exe para descargar en la pestaña Actions (artefacto «instalador»).
+# Se publica en Releases al llegar a main una versión nueva de package.json (o al subir una etiqueta vX.Y.Z).
+# Las apps instaladas la encuentran con «Buscar actualización».
+name: Instalador de Windows
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
+      # Cada versión tiene que tener sus notas (se ven en la app y en la release).
+      - run: node scripts/notas.mjs "$(node -p "require('./package.json').version")" > /dev/null
+        shell: bash
+      - name: Instalador
+        run: npx electron-builder --win --publish never
+      # Versión nueva en main (o etiqueta vX.Y.Z): se sube a Releases con latest.yml, que es lo que buscan las apps
+      # instaladas. Si la release ya existe pero le falta algo, se completa.
+      - name: Publicar en Releases
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          v="v$(node -p "require('./package.json').version")"
+          if [[ "$GITHUB_REF" != refs/tags/* && ! ( "$GITHUB_REF" == refs/heads/main && "$GITHUB_EVENT_NAME" == push ) ]]; then echo "No se publica"; exit 0; fi
+          archivos=(release/*.exe release/*.exe.blockmap release/latest.yml)
+          if gh release view "$v" -R "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' > assets.txt 2>/dev/null; then
+            if grep -qx latest.yml assets.txt; then echo "$v ya está publicada"; exit 0; fi
+            gh release upload "$v" "${archivos[@]}" --clobber -R "$GITHUB_REPOSITORY"
+          else
+            node scripts/notas.mjs "${v#v}" > notas.md
+            gh release create "$v" "${archivos[@]}" --target "$GITHUB_SHA" --title "Otakufoka ${v#v}" --notes-file notas.md -R "$GITHUB_REPOSITORY"
+          fi
+          echo "Publicada $v"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: instalador
+          path: release/*.exe
+          if-no-files-found: error

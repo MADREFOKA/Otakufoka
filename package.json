@@ -1,0 +1,96 @@
+{
+  "name": "otakufoka",
+  "productName": "Otakufoka",
+  "version": "0.1.0",
+  "description": "Juegos de anime para directos y podcasts: panel, overlay para OBS, tablet y móviles.",
+  "author": "Madrefoka",
+  "license": "MIT",
+  "private": true,
+  "main": "dist/main/index.cjs",
+  "scripts": {
+    "dev": "npm run build && electron .",
+    "build": "npm run build:web && npm run build:main",
+    "build:web": "vite build",
+    "build:main": "node scripts/build-main.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.node.json --noEmit",
+    "test": "vitest run",
+    "dist": "npm run build && electron-builder --win",
+    "servidor": "npm run build && node dist/main/servidor.cjs"
+  },
+  "devDependencies": {
+    "@fontsource/barlow": "^5.3.1",
+    "@fontsource/barlow-condensed": "^5.3.1",
+    "@fontsource/bebas-neue": "^5.3.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^22.10.0",
+    "@types/qrcode": "^1.5.6",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.2.0",
+    "@types/ws": "^8.18.2",
+    "@vitejs/plugin-react": "^6.3.1",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "electron-updater": "^6.8.11",
+    "esbuild": "^0.28.2",
+    "fflate": "^0.8.4",
+    "peer": "^1.0.2",
+    "peerjs": "^1.5.5",
+    "qrcode": "^1.5.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2",
+    "ws": "^8.23.4"
+  },
+  "build": {
+    "appId": "com.madrefoka.otakufoka",
+    "productName": "Otakufoka",
+    "copyright": "Madrefoka",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "datos/datos.json",
+        "to": "datos.json"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "requestedExecutionLevel": "asInvoker"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Otakufoka",
+      "deleteAppDataOnUninstall": false,
+      "artifactName": "Otakufoka-Setup-${version}.${ext}"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "MADREFOKA",
+        "repo": "Otakufoka",
+        "releaseType": "release"
+      }
+    ]
+  }
+}

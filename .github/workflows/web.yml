@@ -1,0 +1,46 @@
+# Publica en GitHub Pages la lista de personajes (datos.json, de donde la descarga la app) y la página de los móviles.
+name: Datos y página de los móviles
+
+on:
+  push:
+    branches: [main]
+    paths: [datos/**, .github/workflows/web.yml, web-publica/**, src/web/**, src/shared/**]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build:web
+      - name: Preparar la web
+        run: |
+          mkdir -p pages/directo
+          cp -r web-publica/. pages/
+          cp datos/datos.json pages/datos.json
+          cp dist/web/jugar.html dist/web/favicon.ico dist/web/logo.png pages/directo/
+          cp -r dist/web/assets pages/directo/
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: pages
+      - id: deploy
+        uses: actions/deploy-pages@v5
