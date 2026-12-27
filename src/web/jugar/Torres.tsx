@@ -1,6 +1,6 @@
-/** Las torres, en el móvil: pensar la temática y contestar, o decir personajes y adivinarla. */
+/** Las torres, en el móvil: pensar la temática del rival, contestarle, decir personajes y adivinar la tuya. */
 import { useEffect, useState } from 'react'
-import type { Dicho, VistaTorresJugador } from '../../shared/juegos/torres'
+import type { Dicho, VistaTorre, VistaTorresJugador } from '../../shared/juegos/torres'
 import { ElegirEtiqueta, PensarTematica } from '../comun/ElegirTematica'
 import { Foto } from './Cartas'
 
@@ -13,27 +13,33 @@ const Mini = ({ d }: { d: Dicho }) => (
   </li>
 )
 
-function Columnas({ v }: { v: VistaTorresJugador }) {
-  const de = (r: Dicho['respuesta']) => [...v.dichos].reverse().filter((d) => d.respuesta === r)
+function Torre({ t, titulo, activa }: { t: VistaTorre; titulo: string; activa: boolean }) {
+  const de = (r: Dicho['respuesta']) => [...t.dichos].reverse().filter((d) => d.respuesta === r)
   const dudas = de('duda')
   return (
-    <div className="space-y-2">
-      <div className="grid grid-cols-2 gap-3">
-        <section>
-          <h3 className="mb-1.5 font-display text-lg font-bold text-acierto">Entran ({de('si').length})</h3>
-          <ul className="space-y-1">{de('si').map((d) => <Mini key={d.n} d={d} />)}</ul>
-        </section>
-        <section>
-          <h3 className="mb-1.5 font-display text-lg font-bold text-fallo">No entran ({de('no').length})</h3>
-          <ul className="space-y-1">{de('no').map((d) => <Mini key={d.n} d={d} />)}</ul>
-        </section>
+    <section className={`panel space-y-2 p-3 text-left ${activa ? 'ring-1 ring-oro' : ''}`}>
+      <div className="flex items-baseline gap-2">
+        <h3 className="min-w-0 flex-1 truncate font-display text-xl font-bold">{titulo}</h3>
+        <span className="font-display text-2xl font-bold text-oro">{t.puntos}</span>
       </div>
-      {dudas.length > 0 && <p className="text-left text-sm text-niebla">No se sabe: {dudas.map((d) => d.personaje.nombre).join(', ')}</p>}
-    </div>
+      {t.tematica && <p className="text-sm">Temática: <strong className="text-oro">{t.tematica}</strong></p>}
+      <div className="grid grid-cols-2 gap-3">
+        <div>
+          <p className="mb-1 text-sm font-semibold text-acierto">Entran ({de('si').length})</p>
+          <ul className="space-y-1">{de('si').map((d) => <Mini key={d.n} d={d} />)}</ul>
+        </div>
+        <div>
+          <p className="mb-1 text-sm font-semibold text-fallo">No entran ({de('no').length})</p>
+          <ul className="space-y-1">{de('no').map((d) => <Mini key={d.n} d={d} />)}</ul>
+        </div>
+      </div>
+      {dudas.length > 0 && <p className="text-sm text-niebla">No se sabe: {dudas.map((d) => d.personaje.nombre).join(', ')}</p>}
+      {t.otros.length > 0 && <p className="text-sm text-niebla">También entraban: {t.otros.join(', ')}.</p>}
+    </section>
   )
 }
 
-function Decir({ v, jugar }: { v: VistaTorresJugador; jugar: Jugar }) {
+function Decir({ v, mia, jugar }: { v: VistaTorresJugador; mia: VistaTorre; jugar: Jugar }) {
   const [q, setQ] = useState('')
   useEffect(() => {
     const t = setTimeout(() => jugar({ t: 'buscar', q }), 250)
@@ -57,47 +63,47 @@ function Decir({ v, jugar }: { v: VistaTorresJugador; jugar: Jugar }) {
               </button>
             </li>
           ))}
-          {v.tipo === 'libre' && (
+          {mia.tipo === 'libre' && (
             <li>
               <button className="boton w-full py-2" onClick={() => decir({ nombre: q.trim() })}>
                 Decir «{q.trim()}»
               </button>
             </li>
           )}
-          {alDia && !v.encontrados.length && v.tipo === 'lista' && <li className="text-sm text-niebla">Ese no está en la lista, o ya se ha dicho.</li>}
+          {alDia && !v.encontrados.length && mia.tipo === 'lista' && <li className="text-sm text-niebla">Ese no está en la lista, o ya se ha dicho.</li>}
         </ul>
       )}
     </div>
   )
 }
 
-function Adivinar({ v, jugar, alVolver }: { v: VistaTorresJugador; jugar: Jugar; alVolver: () => void }) {
+function Adivinar({ v, mia, jugar, alVolver }: { v: VistaTorresJugador; mia: VistaTorre; jugar: Jugar; alVolver: () => void }) {
   const [texto, setTexto] = useState('')
   const [a, setA] = useState('')
   const [b, setB] = useState('')
-  const lista = v.partes > 1 ? [a, b] : [a]
-  const listo = v.tipo === 'libre' ? !!texto.trim() : lista.every(Boolean)
+  const lista = mia.partes > 1 ? [a, b] : [a]
+  const listo = mia.tipo === 'libre' ? !!texto.trim() : lista.every(Boolean)
   return (
     <form
       className="panel space-y-3 p-4 text-left"
       onSubmit={(e) => {
         e.preventDefault()
         if (!listo) return
-        jugar(v.tipo === 'libre' ? { t: 'adivinar', texto } : { t: 'adivinar', etiquetas: lista })
+        jugar(mia.tipo === 'libre' ? { t: 'adivinar', texto } : { t: 'adivinar', etiquetas: lista })
         alVolver()
       }}
     >
-      <p className="font-display text-xl font-bold">¿Cuál es la temática?</p>
-      {v.tipo === 'libre' ? (
+      <p className="font-display text-xl font-bold">¿Cuál es la temática de vuestra torre?</p>
+      {mia.tipo === 'libre' ? (
         <input className="campo text-lg" maxLength={80} aria-label="Temática" value={texto} onChange={(e) => setTexto(e.target.value)} autoFocus />
       ) : (
         <>
-          {v.partes > 1 && <p className="text-sm text-niebla">Tiene dos partes: tienes que acertar las dos.</p>}
+          {mia.partes > 1 && <p className="text-sm text-niebla">Tiene dos partes: tienes que acertar las dos.</p>}
           <ElegirEtiqueta etiqueta="Temática" valor={a} onCambio={setA} animes={v.animes} />
-          {v.partes > 1 && <ElegirEtiqueta etiqueta="Segunda parte" valor={b} onCambio={setB} animes={v.animes} />}
+          {mia.partes > 1 && <ElegirEtiqueta etiqueta="Segunda parte" valor={b} onCambio={setB} animes={v.animes} />}
         </>
       )}
-      <p className="text-sm text-niebla">Si fallas, pierdes el turno.</p>
+      <p className="text-sm text-niebla">Si acertáis, punto. Si falláis, perdéis el turno.</p>
       <div className="flex gap-2">
         <button type="button" className="boton" onClick={alVolver}>
           Volver
@@ -110,10 +116,10 @@ function Adivinar({ v, jugar, alVolver }: { v: VistaTorresJugador; jugar: Jugar;
   )
 }
 
-/** Quien la ha pensado: contesta sí o no, y juzga los intentos. */
-function Contestar({ v, jugar }: { v: VistaTorresJugador; jugar: Jugar }) {
-  const d = v.dichos.find((x) => x.respuesta === null)
-  const i = v.intentos.find((x) => x.bien === null)
+/** Quien ha pensado la temática del rival: contesta sí o no, y juzga si la acierta. */
+function Contestar({ t, jugar }: { t: VistaTorre; jugar: Jugar }) {
+  const d = t.dichos.find((x) => x.respuesta === null)
+  const i = t.intento?.bien === null ? t.intento : null
   const botones = (si: () => void, no: () => void, a: string, b: string) => (
     <div className="grid grid-cols-2 gap-3">
       <button className="boton min-h-16 border-acierto bg-acierto/20 text-xl" onClick={si}>{a}</button>
@@ -121,84 +127,95 @@ function Contestar({ v, jugar }: { v: VistaTorresJugador; jugar: Jugar }) {
     </div>
   )
   return (
-    <div className="panel space-y-3 p-4">
+    <div className="panel space-y-3 p-4 ring-1 ring-oro">
       <p className="text-sm text-niebla">
-        Tu temática: <strong className="text-oro">{v.tematica}</strong>
+        Su temática es <strong className="text-oro">{t.tematica}</strong>
       </p>
       {d ? (
         <>
-          <p className="text-lg">{d.quien ? `${d.quien} dice` : 'Dicen'}</p>
+          <p className="text-lg">{t.equipo} dice</p>
           <div className="mx-auto w-28"><Foto p={d.personaje} /></div>
           <p className="font-display text-3xl font-bold">{d.personaje.nombre}</p>
           {botones(() => jugar({ t: 'responder', n: d.n, si: true }), () => jugar({ t: 'responder', n: d.n, si: false }), 'Sí, entra', 'No entra')}
         </>
       ) : i ? (
         <>
-          <p className="text-lg">{i.quien} cree que es</p>
+          <p className="text-lg">{t.equipo} cree que es</p>
           <p className="font-display text-3xl font-bold">«{i.texto}»</p>
           {botones(() => jugar({ t: 'juzgar', n: i.n, si: true }), () => jugar({ t: 'juzgar', n: i.n, si: false }), '¡Es esa!', 'No es')}
         </>
-      ) : (
-        <p className="text-niebla">{v.turno ? `Le toca a ${v.turno}.` : 'Esperando a que digan un personaje…'}</p>
-      )}
+      ) : null}
     </div>
   )
 }
 
 export function Torres({ v, jugar }: { v: VistaTorresJugador; jugar: Jugar }) {
   const [adivinando, setAdivinando] = useState(false)
-  if (v.fase === 'lobby' || !v.enPartida)
+  if (v.equipo === null)
     return (
       <div className="space-y-2">
         <p className="font-display text-2xl font-bold">Las torres</p>
-        <p className="text-niebla">{v.fase === 'lobby' ? 'Esperando a que empiece la partida…' : 'Esta partida ya ha empezado. Entras en la siguiente.'}</p>
+        <p className="text-niebla">Esta ronda ya ha empezado. Entras en la siguiente.</p>
+      </div>
+    )
+  const mia = v.torres[v.equipo]
+  const otra = v.torres[v.equipo === 0 ? 1 : 0]
+  if (v.fase === 'lobby')
+    return (
+      <div className="space-y-2">
+        <p className="font-display text-2xl font-bold">Las torres</p>
+        <p className="text-lg">
+          Vas con <strong className="text-oro">{mia.equipo}</strong>
+          {otra.jugadores.length > 0 && <> contra {otra.equipo}</>}
+        </p>
+        {mia.jugadores.length > 1 && <p className="text-sm text-niebla">{mia.jugadores.join(', ')}</p>}
+        <p className="text-niebla">Esperando a que empiece la partida…</p>
       </div>
     )
   if (v.fase === 'pensando')
-    return v.pienso ? (
+    return v.tocaPensar ? (
       <div className="panel w-full max-w-sm space-y-3 p-4">
-        <p className="font-display text-2xl font-bold">Piensa una temática</p>
+        <p className="font-display text-2xl font-bold">Piensa la temática de {otra.equipo}</p>
+        <p className="text-sm text-niebla">La tendrán que adivinar diciendo personajes.{mia.jugadores.length > 1 && ' Basta con que la ponga uno de tu equipo.'}</p>
         <PensarTematica animes={v.animes} onLista={(tematica) => jugar({ t: 'tematica', tematica })} />
       </div>
     ) : (
-      <p className="text-lg text-niebla">{v.quienPiensa} está pensando la temática…</p>
+      <p className="text-lg text-niebla">{otra.equipo} está pensando la vuestra…</p>
     )
-  const ultimo = v.intentos.at(-1)
+  const contestar = v.fase === 'jugando' && otra.esperando && otra.tematica
   return (
     <div className="w-full max-w-md space-y-4 self-start">
       {v.fase === 'fin' ? (
-        <div className="panel space-y-2 p-4">
-          <p className="etiqueta">La temática era</p>
-          <p className="font-display text-3xl font-bold text-oro">{v.tematica}</p>
-          <p className="text-lg">{v.ganador ? `La ha adivinado ${v.ganador}` : 'Nadie se ha llevado el punto'}</p>
-          {v.otros.length > 0 && <p className="text-sm text-niebla">También entraban: {v.otros.join(', ')}.</p>}
-          {v.puntos.length > 0 && <p className="text-sm">{v.puntos.map((p) => `${p.nombre} ${p.puntos}`).join(' · ')}</p>}
+        <div className="panel space-y-1 p-4">
+          <p className={`font-display text-3xl font-bold ${v.ganador === v.equipo ? 'text-acierto' : 'text-papel'}`}>
+            {v.campeon !== null ? (v.campeon === v.equipo ? '¡Habéis ganado!' : `Gana ${otra.equipo}`) : v.ganador === null ? 'Nadie acierta' : v.ganador === v.equipo ? '¡Punto para vosotros!' : `Punto para ${otra.equipo}`}
+          </p>
+          <p className="text-niebla">{v.campeon === null && v.meta > 0 ? `Se juega a ${v.meta} puntos.` : 'Fin de la partida.'}</p>
         </div>
-      ) : v.pienso ? (
-        <Contestar v={v} jugar={jugar} />
-      ) : v.meToca && !v.esperando ? (
+      ) : contestar ? (
+        <Contestar t={otra} jugar={jugar} />
+      ) : v.meToca && !mia.esperando ? (
         adivinando ? (
-          <Adivinar v={v} jugar={jugar} alVolver={() => setAdivinando(false)} />
+          <Adivinar v={v} mia={mia} jugar={jugar} alVolver={() => setAdivinando(false)} />
         ) : (
           <div className="panel space-y-3 p-4">
-            <p className="font-display text-2xl font-bold text-oro">Te toca</p>
-            <Decir v={v} jugar={jugar} />
+            <p className="font-display text-2xl font-bold text-oro">{mia.jugadores.length > 1 ? 'Os toca' : 'Te toca'}</p>
+            <Decir v={v} mia={mia} jugar={jugar} />
             <button className="boton boton-principal w-full" onClick={() => setAdivinando(true)}>
               ¡Ya sé la temática!
             </button>
           </div>
         )
       ) : (
-        <p className="text-lg text-niebla">
-          {v.esperando ? `${v.quienPiensa === 'La app' ? 'El presentador' : v.quienPiensa} está contestando…` : v.turno ? <>Le toca a <strong className="text-papel">{v.turno}</strong></> : ''}
-        </p>
+        <p className="text-lg text-niebla">{v.meToca ? `${otra.equipo} está contestando…` : <>Le toca a <strong className="text-papel">{otra.equipo}</strong></>}</p>
       )}
-      {ultimo?.bien === false && v.fase === 'jugando' && (
+      {mia.intento?.bien === false && v.fase === 'jugando' && (
         <p className="text-sm text-niebla">
-          {ultimo.quien} ha dicho «{ultimo.texto}» y no es{ultimo.partes ? ', pero ha acertado una de las dos partes' : ''}.
+          Dijisteis «{mia.intento.texto}» y no es{mia.intento.partes ? ', pero habéis acertado una de las dos partes' : ''}.
         </p>
       )}
-      <Columnas v={v} />
+      <Torre t={mia} titulo="Tu torre" activa={v.fase === 'jugando' && v.meToca} />
+      <Torre t={otra} titulo={`La de ${otra.equipo}`} activa={v.fase === 'jugando' && !v.meToca} />
     </div>
   )
 }
