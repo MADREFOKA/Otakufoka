@@ -1,0 +1,27 @@
+/**
+ * Notas de versión: se ven en la app (Inicio → pulsar la versión) y son las notas de cada release de GitHub
+ * (`scripts/notas.mjs`). La más nueva, primero. Al subir `version` en package.json hay que añadir su entrada.
+ */
+export type Nota = { version: string; fecha: string; cambios: string[] }
+
+export const NOTAS: Nota[] = [
+  {
+    version: '0.2.0',
+    fecha: '2026-12-27',
+    cambios: [
+      'La lista de verdad: 643 personajes de 63 animes, con su imagen al jugar.',
+      'Cada personaje lleva pelo, poder, arma, especie, oficio, rasgos, carácter y edad, para relacionar personajes de animes distintos.',
+      'Nueva página «Animes y personajes»: busca, filtra, añade los tuyos (con imagen subida o enlace), cambia los de la lista o quítalos. Entran en la copia de seguridad.',
+      'El impostor: las pistas y los parecidos salen de esos datos, y eliges si el parecido es del mismo anime, de otro o de cualquiera.',
+    ],
+  },
+  {
+    version: '0.1.0',
+    fecha: '2026-12-27',
+    cambios: [
+      'Primera versión de Otakufoka: panel en el PC y en la tablet, overlay para OBS, sala para los móviles, perfil, atajos, copia de seguridad e historial.',
+      'El impostor y Adivina el personaje, con una lista corta de personajes de prueba. La lista grande llega en la próxima versión.',
+      'Se puede tener abierta a la vez que OP-Fokagames.',
+    ],
+  },
+]
