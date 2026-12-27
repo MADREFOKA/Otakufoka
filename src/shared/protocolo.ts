@@ -47,8 +47,8 @@ export type AccionSistema =
   | { t: 'atajoProbar'; id: string }
   | { t: 'appInstalar' }
   | { t: 'appAuto'; auto: boolean }
-  /** Buscar la imagen de un personaje (al abrirlo en el panel). */
-  | { t: 'buscarImagen'; id: string }
+  /** Buscar la imagen de los personajes que se están viendo en el panel. */
+  | { t: 'buscarImagenes'; ids: string[] }
   | AccionMisDatos
   | AccionChat
 
