@@ -23,7 +23,7 @@ const POR_PETICION = 8
 type Guardada = { url: string | null; cuando: number; /** nombre en AniList */ como?: string }
 type Titulo = { romaji: string | null; english: string | null }
 export type Candidato = { name: { full: string | null; alternative: (string | null)[] | null }; image: { large: string | null } | null }
-type Obra = { title: Titulo; characters?: { nodes: Candidato[] } | null }
+type Obra = { title: Titulo; characters?: { nodes: Candidato[] } | null; mas?: { nodes: Candidato[] } | null }
 type Pagina = { media?: Obra[]; characters?: (Candidato & { media: { nodes: Obra[] } | null })[] } | null
 
 /** Para comparar romanizaciones: «Tanjirou» = «Tanjiro», «Gokuu» = «Goku». */
@@ -58,7 +58,9 @@ export function elegirCandidato(p: Personaje, l: Candidato[], delAnime: Personaj
 }
 
 const PERSONAJE = 'name{full alternative}image{large}'
-const POR_ANIME = (q: string) => `Page(perPage:3){media(search:${q},type:ANIME,sort:[POPULARITY_DESC]){title{romaji english}characters(perPage:25,sort:[FAVOURITES_DESC]){nodes{${PERSONAJE}}}}}`
+/** AniList da 25 por página: dos páginas en la misma consulta, que los animes grandes tienen muchos personajes. */
+const CONOCIDOS = (pagina: number) => `characters(page:${pagina},perPage:25,sort:[FAVOURITES_DESC]){nodes{${PERSONAJE}}}`
+const POR_ANIME = (q: string) => `Page(perPage:3){media(search:${q},type:ANIME,sort:[POPULARITY_DESC]){title{romaji english}${CONOCIDOS(1)}mas:${CONOCIDOS(2)}}}`
 const POR_NOMBRE = (q: string) => `Page(perPage:8){characters(search:${q},sort:[SEARCH_MATCH,FAVOURITES_DESC]){${PERSONAJE} media(perPage:6,sort:POPULARITY_DESC){nodes{title{romaji english}}}}}`
 
 export class Imagenes {
@@ -127,7 +129,7 @@ export class Imagenes {
     const porAnime = async (preguntas: { a: Anime; q: string }[]) => {
       const paginas = await this.pedir(preguntas.map((x) => x.q), POR_ANIME)
       preguntas.forEach(({ a }, i) => {
-        const c = (paginas[i]?.media ?? []).filter((m) => mismoAnime(m.title, a)).flatMap((m) => m.characters?.nodes ?? [])
+        const c = (paginas[i]?.media ?? []).filter((m) => mismoAnime(m.title, a)).flatMap((m) => [...(m.characters?.nodes ?? []), ...(m.mas?.nodes ?? [])])
         if (c.length) vistos.add(a.id)
         const delAnime = suyos(a)
         for (const p of delAnime) probar(p, c, delAnime)
