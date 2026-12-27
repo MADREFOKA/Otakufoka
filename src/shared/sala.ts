@@ -35,6 +35,8 @@ export type VistaJugador = {
 /** De la app al móvil. */
 export type MensajeAJugador =
   | { t: 'vista'; v: VistaJugador }
+  /** Una imagen del PC del presentador, para los móviles que entran por internet. */
+  | { t: 'imagen'; src: string; data: string }
   | { t: 'rechazado'; motivo: 'cerrada' | 'llena' | 'echado' }
 
 /** Entre el núcleo y la ventana oculta que hace de anfitriona PeerJS («puente»). */

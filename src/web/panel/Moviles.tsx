@@ -60,7 +60,17 @@ export function PanelImpostor({ v, enviar }: { v: VistaControl; enviar: Enviar }
                   Un parecido
                 </button>
               </div>
-              <p className="text-xs text-niebla">{e.config.tipo === 'pista' ? 'Sabe que es el impostor.' : 'Recibe otro personaje y no sabe que es el impostor.'}</p>
+              {e.config.tipo === 'parecido' && (
+                <label className="flex items-center gap-2 text-sm">
+                  <span className="etiqueta">Parecido</span>
+                  <select className="campo min-h-8 py-0" value={e.config.parecidoDe} onChange={(x) => a({ t: 'config', config: { parecidoDe: x.target.value } })}>
+                    <option value="igual">de cualquier anime</option>
+                    <option value="otro">de otro anime</option>
+                    <option value="mismo">del mismo anime</option>
+                  </select>
+                </label>
+              )}
+              <p className="text-xs text-niebla">{e.config.tipo === 'pista' ? 'Sabe que es el impostor. La pista dice algo de su pelo, su poder, su arma…' : 'Recibe otro personaje y no sabe que es el impostor.'}</p>
             </fieldset>
             <fieldset className="space-y-2">
               <legend className="etiqueta">Personajes</legend>

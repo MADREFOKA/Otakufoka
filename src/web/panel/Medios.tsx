@@ -16,7 +16,7 @@ const ACEPTA: Record<TipoMedio, string> = { imagen: 'image/*', anim: 'image/*,vi
 /** Ruta para ver o escuchar un medio desde el panel. */
 export const urlMedio = (s: string) => (/^https?:\/\//i.test(s) ? s : s.startsWith('app:') ? `/${s.slice(4)}` : `/medios/${encodeURIComponent(s)}`)
 
-async function subir(f: File): Promise<{ ok: boolean; nombre?: string; error?: string }> {
+export async function subir(f: File): Promise<{ ok: boolean; nombre?: string; error?: string }> {
   const pin = pinGuardado()
   const r = await fetch(`/api/medios?nombre=${encodeURIComponent(f.name)}`, { method: 'POST', headers: pin ? { 'X-Pin': pin } : {}, body: f })
   return (await r.json().catch(() => ({ ok: false, error: `error ${r.status}` }))) as { ok: boolean; nombre?: string; error?: string }

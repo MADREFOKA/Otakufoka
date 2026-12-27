@@ -1,5 +1,5 @@
 /** Arranca el núcleo: configuración, datos, motor y servidor. Lo usan Electron y el modo sin ventana. */
-import { mkdirSync, readdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { networkInterfaces } from 'node:os'
 import { basename, join } from 'node:path'
 import QRCode from 'qrcode'
@@ -14,6 +14,7 @@ import { AJUSTES_COPIA, crearCopia, escribirArchivos, leerCopia } from './copia'
 import { atajo, limpiarTecla } from '../../shared/atajos'
 import { limpiarAtajos } from './config'
 import { Almacen } from './datos'
+import { Imagenes } from './imagenes'
 import { Motor, type EstadoApp } from './motor'
 import { RedSala } from './redSala'
 import { Servidor } from './servidor'
@@ -68,14 +69,25 @@ export function nombreMedio(n: string) {
   return /\.(png|jpe?g|gif|webp|avif|svg|webm|mp4|wav|mp3|ogg|m4a)$/i.test(base) && !base.startsWith('.') ? base : null
 }
 
+/** Una imagen de Medios como data URL, para los móviles que juegan por internet (no llegan a este PC). */
+export function leerMedio(dir: string, src: string): string | null {
+  try {
+    const n = nombreMedio(decodeURIComponent(src.replace(/^\/medios\//, '')))
+    const tipo = n && ({ png: 'png', jpg: 'jpeg', jpeg: 'jpeg', webp: 'webp', gif: 'gif', avif: 'avif' } as Record<string, string>)[n.split('.').pop()!.toLowerCase()]
+    if (!n || !tipo || statSync(join(dir, n)).size > 600_000) return null
+    return `data:image/${tipo};base64,${readFileSync(join(dir, n)).toString('base64')}`
+  } catch {
+    return null
+  }
+}
+
 export async function arrancar(o: OpcionesApp) {
   const ajustes = new Ajustes(o.dir)
   const historial = new Historial(o.dir)
-  const almacen = new Almacen(o.dir, o.datosIncluidos)
-  almacen.cargarLocal()
-  let datosJson = JSON.stringify(almacen.datos)
-
   const dirUsuario = o.dirUsuario ?? o.dir
+  const almacen = new Almacen(o.dir, dirUsuario, o.datosIncluidos)
+  almacen.cargarLocal()
+  const imagenes = new Imagenes(o.dir, o.fetchWeb)
   const dirMedios = join(dirUsuario, 'Medios')
   mkdirSync(dirMedios, { recursive: true })
   const listarMedios = () => {
@@ -95,7 +107,6 @@ export async function arrancar(o: OpcionesApp) {
   const actualizarDatos = async () => {
     if (o.red === false) return
     await almacen.actualizar(ajustes.valor.urlDatos)
-    datosJson = JSON.stringify(almacen.datos)
     motor.refrescar()
   }
 
@@ -107,19 +118,45 @@ export async function arrancar(o: OpcionesApp) {
     motor.refrescar()
   }
 
+  /** Imágenes de unos personajes: las guardadas y, si hay red, las que falten. Si falla, se juega sin ellas. */
+  const buscarImagenes = async (ids: string[]): Promise<Record<string, string>> => {
+    const l = ids.flatMap((id) => {
+      const p = almacen.datos.personajes.find((x) => x.id === id)
+      const a = almacen.datos.animes.find((x) => x.id === p?.anime)
+      return p && a && !p.imagen ? [{ p, a }] : []
+    })
+    if (o.red === false) return Object.fromEntries(l.flatMap(({ p }) => (imagenes.conocida(p.id) ? [[p.id, imagenes.conocida(p.id)!]] : [])))
+    try {
+      return await imagenes.buscar(l)
+    } catch (e) {
+      console.warn('[imagenes]', (e as Error).message)
+      return {}
+    }
+  }
+
   const motor = new Motor({
     modulos: MODULOS,
     datos: () => almacen.datos,
     guardado: leerJson<EstadoApp>(rutaPartida),
     efectos: (_juego, efectos) => {
       for (const ef of efectos) {
-        if (ef.t === 'historial')
+        if (ef.t === 'imagenes') void buscarImagenes(ef.ids).then((mapa) => Object.keys(mapa).length && motor.aplicar(_juego, { t: 'imagenes', mapa }))
+        else if (ef.t === 'historial')
           historial.anotar({ juego: _juego, nombreJuego: MODULOS.find((m) => m.id === _juego)?.nombre ?? _juego, titulo: ef.titulo, ...(ef.detalle ? { detalle: ef.detalle } : {}), cuando: Date.now() })
         else if (ef.t === 'chat') void chat.accion(ef.a).catch((e) => avisar(`Error del chat: ${(e as Error).message}`))
       }
     },
     sistema: (a) => {
       if (a.t === 'actualizarDatos') void actualizarDatos()
+      else if (a.t === 'guardarAnime' || a.t === 'guardarPersonaje' || a.t === 'quitarDato' || a.t === 'restaurarDato') {
+        if (!almacen.cambiar(a)) avisar('No se ha podido guardar: revisa el nombre y el anime.')
+        motor.refrescar()
+      } else if (a.t === 'buscarImagen')
+        void buscarImagenes([String(a.id)]).then((r) => {
+          if (!Object.keys(r).length) return
+          almacen.tocar()
+          motor.refrescar()
+        })
       else if (a.t === 'abrirCarpeta') o.abrirCarpeta?.(a.cual === 'medios' ? dirMedios : dirUsuario)
       else if (a.t === 'atajoTecla') {
         const t = a.tecla === null ? null : limpiarTecla(a.tecla)
@@ -167,7 +204,7 @@ export async function arrancar(o: OpcionesApp) {
     ...o.chat,
   })
 
-  const red = new RedSala(motor, () => leerPeer(ajustes.valor.peer), () => motor.refrescar())
+  const red = new RedSala(motor, (src) => leerMedio(dirMedios, src), () => leerPeer(ajustes.valor.peer), () => motor.refrescar())
 
   /** Enlace para los móviles: la página pública con el código (y el servidor PeerJS si es propio). */
   const urlJugar = () => {
@@ -236,6 +273,7 @@ export async function arrancar(o: OpcionesApp) {
     crear: () =>
       crearCopia({
         medios: dirMedios,
+        personajes: almacen.mios,
         partida: { ...motor.estado, juego: null, prueba: null, sala: undefined },
         historial: historial.entradas,
         ajustes: Object.fromEntries(AJUSTES_COPIA.map((k) => [k, ajustes.valor[k]])),
@@ -245,6 +283,7 @@ export async function arrancar(o: OpcionesApp) {
       const c = leerCopia(new Uint8Array(zip), nombreMedio)
       escribirArchivos(dirMedios, c.medios)
       if (c.partida && typeof c.partida === 'object') motor.restaurar(c.partida as Partial<EstadoApp>)
+      if (c.personajes) almacen.restaurarMios(c.personajes)
       if (Array.isArray(c.historial)) historial.reemplazar(c.historial)
       ajustes.restaurar(c.ajustes)
       registrarTeclas()
@@ -260,7 +299,7 @@ export async function arrancar(o: OpcionesApp) {
     dirWeb: o.dirWeb,
     puerto: ajustes.valor.puerto,
     pin: () => ajustes.valor.pin,
-    datosJson: () => datosJson,
+    datosJson: () => JSON.stringify({ ...almacen.paraPanel(), imagenes: imagenes.enlaces() }),
     vistaPara,
     alMensaje: (_c, m: Extract<MensajeCliente, { t: 'accion' }>) => {
       motor.aplicar(typeof m.juego === 'string' ? m.juego : null, m.a)

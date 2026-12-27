@@ -1,5 +1,5 @@
 /**
- * Copia de seguridad en un .zip: medios, partida (perfil, juegos y diseño de OBS), historial y ajustes sin
+ * Copia de seguridad en un .zip: medios, animes y personajes propios, partida (perfil, juegos y diseño de OBS), historial y ajustes sin
  * secretos (ni PIN ni sesiones del chat).
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
@@ -12,6 +12,8 @@ export const AJUSTES_COPIA = ['urlJugar', 'peer', 'kickCanal', 'kickChatroomId',
 
 export type ContenidoCopia = {
   medios: string
+  /** Animes y personajes del usuario. */
+  personajes: unknown
   partida: unknown
   historial: unknown
   ajustes: Record<string, unknown>
@@ -25,6 +27,7 @@ export function crearCopia(c: ContenidoCopia): Uint8Array {
   const z: Zippable = {}
   // Los medios ya vienen comprimidos (imágenes, audio, vídeo): se guardan tal cual, más rápido.
   for (const n of archivos(c.medios, (n) => !n.startsWith('.'))) z[`Medios/${n}`] = [readFileSync(join(c.medios, n)), { level: 0 }]
+  z['personajes.json'] = strToU8(JSON.stringify(c.personajes))
   z['partida.json'] = strToU8(JSON.stringify(c.partida))
   z['historial.json'] = strToU8(JSON.stringify(c.historial))
   z['ajustes.json'] = strToU8(JSON.stringify(c.ajustes))
@@ -34,6 +37,7 @@ export function crearCopia(c: ContenidoCopia): Uint8Array {
 
 export type CopiaLeida = {
   medios: { nombre: string; datos: Uint8Array }[]
+  personajes: unknown
   partida: unknown
   historial: unknown
   ajustes: Record<string, unknown>
@@ -57,7 +61,7 @@ export function leerCopia(zip: Uint8Array, nombreMedio: (n: string) => string | 
   }
   const info = json('copia.json')
   if (info?.app !== 'Otakufoka') throw new Error('Este .zip no es una copia de Otakufoka.')
-  const r: CopiaLeida = { medios: [], partida: json('partida.json'), historial: json('historial.json'), ajustes: {} }
+  const r: CopiaLeida = { medios: [], personajes: json('personajes.json'), partida: json('partida.json'), historial: json('historial.json'), ajustes: {} }
   for (const [ruta, datos] of Object.entries(z)) {
     const [carpeta, nombre, ...mas] = ruta.split('/')
     if (mas.length || !nombre) continue

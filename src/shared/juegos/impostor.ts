@@ -5,15 +5,18 @@
  * Las reglas son las del impostor de Fokagames (la web). Aquí la app es la anfitriona: cada móvil recibe solo
  * su carta y OBS solo lo público.
  */
-import type { Anime, Papel, Personaje } from '../datos'
+import { contarEtiquetas, etiquetas, textoPista } from '../campos'
+import type { Anime, Personaje } from '../datos'
 import { definirJuego, type Contexto } from '../juego'
+import { mini, ponerImagen, sinImagen, type AccionImagenes, type Mini } from './mini'
 
 export const MIN_IMPOSTOR = 3
 export const MAX_IMPOSTOR = 12
 
-export type Mini = { nombre: string; imagen: string | null }
 export type Carta = { impostor: boolean; personaje: Mini | null; pista: string | null }
-export type ConfigImpostor = { impostores: 1 | 2; tipo: 'pista' | 'parecido'; dificultad: 2 | 3 | 5 }
+/** El parecido es del mismo anime, de otro o da igual. */
+export type ParecidoDe = 'mismo' | 'otro' | 'igual'
+export type ConfigImpostor = { impostores: 1 | 2; tipo: 'pista' | 'parecido'; parecidoDe: ParecidoDe; dificultad: 2 | 3 | 5 }
 export type Resultado = { expulsado: number | null; empatados?: number[]; eraImpostor?: boolean }
 
 export type EstadoImpostor = {
@@ -44,8 +47,8 @@ export type AccionImpostor =
   | { t: 'otra' }
   | { t: 'lobby' }
   | { t: 'verCartas'; ver: boolean }
+  | AccionImagenes
 
-const mini = (p: Personaje): Mini => ({ nombre: p.nombre, imagen: p.imagen })
 export const impostoresPosibles = (n: number) => (n >= 6 ? 2 : 1)
 const vivos = (e: EstadoImpostor) => e.jugadores.map((_, i) => i).filter((i) => !e.expulsados.includes(i))
 
@@ -58,22 +61,41 @@ function barajar<T>(l: T[], r: () => number) {
   return a
 }
 
-/** Personaje parecido: del mismo anime y, si puede ser, con el mismo papel (con algo de azar). */
-export function parecido(p: Personaje, personajes: Personaje[], r: () => number): Personaje {
-  const puntos = (q: Personaje) => (q.anime === p.anime ? 3 : 0) + (q.papel === p.papel ? 2 : 0) + (q.sexo === p.sexo ? 0.5 : 0) + r() * 0.9
-  return personajes.filter((q) => q.id !== p.id).map((q) => ({ q, s: puntos(q) })).sort((a, b) => b.s - a.s)[0]?.q ?? p
+/**
+ * Personaje parecido: el que comparte más datos, y los raros pesan más (compartir «rayo» une más que «humano»).
+ * Se saca al azar entre los más parecidos, para que no salga siempre el mismo.
+ */
+export function parecido(p: Personaje, personajes: Personaje[], de: ParecidoDe, r: () => number): Personaje {
+  const otros = personajes.filter((q) => q.id !== p.id && q.nombre !== p.nombre)
+  const delTipo = de === 'igual' ? otros : otros.filter((q) => (q.anime === p.anime) === (de === 'mismo'))
+  const pool = delTipo.length ? delTipo : otros
+  const n = contarEtiquetas(personajes)
+  const suyas = new Set(etiquetas(p))
+  const puntos = (q: Personaje) => etiquetas(q).reduce((s, e) => (suyas.has(e) ? s + Math.log(personajes.length / n.get(e)!) : s), 0)
+  const orden = pool.map((q) => ({ q, s: puntos(q) })).sort((a, b) => b.s - a.s).slice(0, 4)
+  return orden[Math.floor(r() * orden.length)]?.q ?? p
 }
 
-const PAPEL: Record<Papel, string> = {
-  protagonista: 'Es protagonista de su anime', aliado: 'Es aliado del protagonista', rival: 'Es rival del protagonista',
-  mentor: 'Es mentor o maestro', villano: 'Es villano de su anime', secundario: 'Es un personaje secundario',
+const frase = (l: string[]) => {
+  const t = l.join(' y ')
+  return t.charAt(0).toUpperCase() + t.slice(1)
 }
 
-/** Pista para el impostor: un dato del personaje que no lo delata del todo. */
-export function pistaImpostor(p: Personaje, animes: Anime[], r: () => number): string {
+/**
+ * Pista para el impostor: uno o dos datos que comparten unos pocos personajes de los que pueden salir. Nunca dice
+ * el anime si hay otra cosa que decir.
+ */
+export function pistaImpostor(p: Personaje, personajes: Personaje[], animes: Anime[], r: () => number): string {
+  const utiles = etiquetas(p).flatMap((e) => (textoPista(e) ? [{ e, t: textoPista(e)! }] : []))
+  const tienen = personajes.map((q) => new Set(etiquetas(q)))
+  const combinaciones = [...utiles.map((x) => [x]), ...utiles.flatMap((x, i) => utiles.slice(i + 1).map((y) => [x, y]))]
+  const opciones = combinaciones.map((l) => ({ texto: frase(l.map((x) => x.t)), n: tienen.filter((s) => l.every((x) => s.has(x.e))).length }))
+  // Que la compartan entre 3 y el 5 %; si no hay, la que menos personajes señale sin delatarlo del todo.
+  const buenas = opciones.filter((o) => o.n >= 3 && o.n <= Math.max(4, personajes.length * 0.05))
+  if (buenas.length) return buenas[Math.floor(r() * buenas.length)].texto
+  const resto = opciones.sort((a, b) => Number(a.n < 2) - Number(b.n < 2) || a.n - b.n)[0]
   const anime = animes.find((a) => a.id === p.anime)?.nombre
-  const opciones = [anime && `Sale en ${anime}`, PAPEL[p.papel]].filter((x): x is string => !!x)
-  return opciones[Math.floor(r() * opciones.length)]
+  return resto?.texto ?? (anime ? `Sale en ${anime}` : 'Sin pista: improvisa')
 }
 
 function repartir(e: EstadoImpostor, ctx: Contexto): EstadoImpostor {
@@ -86,8 +108,8 @@ function repartir(e: EstadoImpostor, ctx: Contexto): EstadoImpostor {
   const secreto = base[Math.floor(r() * base.length)]
   const cuantos = Math.min(e.config.impostores, impostoresPosibles(n))
   const impostores = barajar([...Array(n).keys()], r).slice(0, cuantos).sort((a, b) => a - b)
-  const otro = parecido(secreto, base, r)
-  const pista = pistaImpostor(secreto, ctx.datos.animes, r)
+  const otro = parecido(secreto, base, e.config.parecidoDe, r)
+  const pista = pistaImpostor(secreto, base, ctx.datos.animes, r)
   const cartas = [...Array(n).keys()].map(
     (i): Carta =>
       !impostores.includes(i)
@@ -134,7 +156,7 @@ const siguienteHabla = (e: EstadoImpostor, desde: number) => {
 }
 
 const inicial = (): EstadoImpostor => ({
-  fase: 'lobby', config: { impostores: 1, tipo: 'pista', dificultad: 3 }, partida: 0, ronda: 1, jugadores: [], cartas: [], impostores: [],
+  fase: 'lobby', config: { impostores: 1, tipo: 'pista', parecidoDe: 'igual', dificultad: 3 }, partida: 0, ronda: 1, jugadores: [], cartas: [], impostores: [],
   secreto: null, expulsados: [], votos: [], ultimo: null, ganan: null, habla: 0, verCartas: false,
 })
 
@@ -152,6 +174,7 @@ export const impostor = definirJuego<EstadoImpostor, AccionImpostor>({
         const config: ConfigImpostor = {
           impostores: c.impostores === 2 ? 2 : c.impostores === 1 ? 1 : e.config.impostores,
           tipo: c.tipo === 'parecido' || c.tipo === 'pista' ? c.tipo : e.config.tipo,
+          parecidoDe: c.parecidoDe === 'mismo' || c.parecidoDe === 'otro' || c.parecidoDe === 'igual' ? c.parecidoDe : e.config.parecidoDe,
           dificultad: c.dificultad === 2 || c.dificultad === 3 || c.dificultad === 5 ? c.dificultad : e.config.dificultad,
         }
         return { ...e, config }
@@ -174,9 +197,16 @@ export const impostor = definirJuego<EstadoImpostor, AccionImpostor>({
         return e.fase === 'lobby' ? e : { ...inicial(), config: e.config, partida: e.partida }
       case 'verCartas':
         return e.verCartas === !!a.ver ? e : { ...e, verCartas: !!a.ver }
+      case 'imagenes':
+        return { ...e, secreto: ponerImagen(e.secreto, a.mapa), cartas: e.cartas.map((c) => ({ ...c, personaje: ponerImagen(c.personaje, a.mapa) })) }
       default:
         return e
     }
+  },
+  efectos: (antes, despues) => {
+    if (antes.partida === despues.partida) return []
+    const ids = sinImagen([], [despues.secreto, ...despues.cartas.map((c) => c.personaje)])
+    return ids.length ? [{ t: 'imagenes', ids }] : []
   },
   jugador: {
     vista: (e, id): VistaImpostorJugador => {

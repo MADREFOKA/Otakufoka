@@ -119,7 +119,7 @@ function Actualizacion({ v, enviar }: { v: VistaControl; enviar: Enviar }) {
   )
 }
 
-export function Inicio({ v, enviar }: { v: VistaControl; enviar: Enviar }) {
+export function Inicio({ v, enviar, alVerPersonajes }: { v: VistaControl; enviar: Enviar; alVerPersonajes: () => void }) {
   const s = v.sistema
   const d = s.datos
   const local = ['127.0.0.1', 'localhost'].includes(location.hostname)
@@ -198,13 +198,18 @@ export function Inicio({ v, enviar }: { v: VistaControl; enviar: Enviar }) {
       <section className="panel space-y-2 p-5">
         <div className="flex items-center gap-3">
           <h2 className="font-display text-xl font-bold">Animes y personajes</h2>
-          <button className="boton ml-auto" onClick={() => enviar(null, { t: 'actualizarDatos' })}>
-            Actualizar datos
-          </button>
+          <div className="ml-auto flex gap-2">
+            <button className="boton" onClick={() => enviar(null, { t: 'actualizarDatos' })}>
+              Actualizar datos
+            </button>
+            <button className="boton boton-principal" onClick={alVerPersonajes}>
+              Ver y editar
+            </button>
+          </div>
         </div>
         {d.personajes ? (
           <p className="text-niebla">
-            {d.personajes} personajes de {d.animes} animes · {ORIGEN[d.origen]} · generados el {fecha(d.generado)}
+            {d.personajes} personajes de {d.animes} animes{d.mios ? ` (${d.mios} tuyos o cambiados)` : ''} · {ORIGEN[d.origen]} · generados el {fecha(d.generado)}
           </p>
         ) : (
           <p className="text-niebla">Aún no hay datos. Conecta el PC a internet y pulsa «Actualizar datos».</p>
@@ -222,7 +227,7 @@ export function Inicio({ v, enviar }: { v: VistaControl; enviar: Enviar }) {
         <section className="panel space-y-3 p-5">
           <h2 className="font-display text-xl font-bold">Carpetas</h2>
           <p className="text-niebla">
-            Tus medios (logo, imágenes) están en <code className="text-papel">{s.carpetas.usuario}</code>. Para pasarlos a otro PC, copia esa carpeta.
+            Tus personajes («Mis personajes.json») y tus medios (logo, imágenes) están en <code className="text-papel">{s.carpetas.usuario}</code>. Para pasarlos a otro PC, copia esa carpeta.
           </p>
           <div className="flex flex-wrap gap-2">
             <button className="boton" onClick={() => enviar(null, { t: 'abrirCarpeta', cual: 'usuario' })}>
