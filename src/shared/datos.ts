@@ -116,12 +116,18 @@ export function limpiarMisDatos(x: unknown): MisDatos {
 export const diferencias = (base: Personaje, p: Personaje): Partial<Personaje> =>
   Object.fromEntries(Object.entries(p).filter(([k, v]) => k !== 'id' && JSON.stringify(v) !== JSON.stringify(base[k as keyof Personaje]))) as Partial<Personaje>
 
-/** Antes de la 0.6.0 se guardaba entero cada personaje de la lista cambiado: se pasa a solo sus cambios. */
+/**
+ * Antes de la 0.6.0 se guardaba entero cada personaje de la lista cambiado: se pasa a solo sus cambios. Y los cambios
+ * que la lista ya trae dejan de serlo, para que no salgan como «cambiado» ni tapen correcciones futuras.
+ */
 export function ponerAlDia(m: MisDatos, base: Datos): MisDatos {
   const deLista = new Map(base.personajes.map((p) => [p.id, p]))
-  if (!m.personajes.some((p) => deLista.has(p.id))) return m
-  const cambios = { ...m.cambios }
-  for (const p of m.personajes) if (deLista.has(p.id)) cambios[p.id] ??= diferencias(deLista.get(p.id)!, p)
+  const enteros = Object.fromEntries(m.personajes.filter((p) => deLista.has(p.id)).map((p) => [p.id, p]))
+  const cambios = Object.fromEntries(Object.entries({ ...enteros, ...m.cambios }).flatMap(([id, c]) => {
+    const suyo = deLista.get(id)
+    const dif = suyo ? diferencias(suyo, { ...suyo, ...c }) : c
+    return Object.keys(dif).length ? [[id, dif]] : []
+  }))
   return { ...m, cambios, personajes: m.personajes.filter((p) => !deLista.has(p.id)) }
 }
 

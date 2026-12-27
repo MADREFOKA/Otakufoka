@@ -11,7 +11,8 @@ export const NOTAS: Nota[] = [
     cambios: [
       '470 personajes nuevos en los animes más populares: One Piece, Naruto, Dragon Ball, Bleach, Ataque a los titanes, My Hero Academia, Jujutsu Kaisen, Kimetsu no Yaiba, Hunter x Hunter y once más. Ya son 1.113.',
       'Dificultad repasada según lo conocidos que son el personaje y su anime.',
-      'Las imágenes de los animes con muchos personajes cargan antes.',
+      'Las imágenes de los animes con muchos personajes cargan antes, y ya no se confunden personajes con nombres parecidos.',
+      'Tus cambios que ya vienen en la lista dejan de salir como «cambiado».',
     ],
   },
   {

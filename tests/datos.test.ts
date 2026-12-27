@@ -87,6 +87,12 @@ describe('datos del usuario', () => {
     b.cargarLocal()
     expect(b.datos.personajes.find((p) => p.id === 'naruto/gaara')).toMatchObject({ dificultad: 5, pelo: ['azul'] })
     expect(b.paraPanel().revisados).toEqual(['naruto/gaara'])
+    // Si la lista ya trae un cambio, deja de contar como suyo; el resto sigue.
+    writeFileSync(otra, JSON.stringify({ ...DATOS, personajes: DATOS.personajes.map((p) => (p.nombre === 'Gaara' ? { ...p, dificultad: 5 } : p)) }))
+    const al = new Almacen(dir, dir, otra)
+    al.cargarLocal()
+    expect(al.mios.cambios).toEqual({})
+    expect(al.datos.personajes.find((p) => p.id === 'naruto/gaara')?.dificultad).toBe(5)
     // Volver a su valor de siempre quita el cambio.
     a.cambiar({ t: 'guardarPersonaje', personaje: de('Gaara') })
     expect(a.mios.cambios).toEqual({})
