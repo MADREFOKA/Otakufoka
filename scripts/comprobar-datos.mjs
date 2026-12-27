@@ -11,7 +11,7 @@ import { build } from 'esbuild'
 const d = JSON.parse(readFileSync('datos/datos.json', 'utf8'))
 const UA = 'Otakufoka/0.2 (https://github.com/MADREFOKA/Otakufoka)'
 const SEXO = { Q6581097: 'hombre', Q6581072: 'mujer', Q44148: 'hombre', Q43445: 'mujer' }
-const PELO = { blond: 'rubio', black: 'negro', brown: 'castano', red: 'pelirrojo', orange: 'pelirrojo', white: 'blanco', gr: 'blanco', silver: 'blanco', blue: 'azul', pink: 'rosa', green: 'verde', purple: 'morado', violet: 'morado', bald: 'calvo' }
+const PELO = { blond: 'rubio', black: 'negro', brown: 'castano', red: 'pelirrojo', orange: 'pelirrojo', white: 'blanco', gray: 'blanco', grey: 'blanco', silver: 'blanco', blue: 'azul', pink: 'rosa', green: 'verde', purple: 'morado', violet: 'morado', bald: 'calvo' }
 
 const visto = new Map()
 const nombres = [...new Set(d.personajes.flatMap((p) => [p.nombre, ...p.alias]))]
