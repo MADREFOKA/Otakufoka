@@ -46,11 +46,13 @@ console.log(`\nNo encontrados por su nombre (${no.length}):\n${no.join('\n')}`)
 
 const { outputFiles } = await build({ entryPoints: ['src/main/nucleo/imagenes.ts'], bundle: true, write: false, format: 'esm', platform: 'node' })
 const { Imagenes } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString('base64')}`)
-const muestra = ['naruto/naruto-uzumaki', 'dragon-ball/son-goku', 'one-piece/monkey-d-luffy', 'kimetsu-no-yaiba/tanjiro-kamado', 'hunter-x-hunter/killua-zoldyck', 'death-note/l', 'inazuma-eleven/mark-evans', 'spy-x-family/anya-forger', 'pokemon/ash-ketchum', 'los-caballeros-del-zodiaco/seiya-de-pegaso', 'solo-leveling/sung-jinwoo', 'dandadan/okarun']
+// Lo que carga una pantalla del buscador: unos 40, repartidos por la lista.
+const muestra = [...new Set(['dragon-ball/son-goku', 'inazuma-eleven/mark-evans', 'los-caballeros-del-zodiaco/seiya-de-pegaso', 'pokemon/ash-ketchum', ...d.personajes.filter((_, i) => i % 17 === 5).map((p) => p.id)])]
 const l = muestra.map((id) => ({ p: d.personajes.find((p) => p.id === id), a: d.animes.find((a) => a.id === id.split('/')[0]) }))
+const t0 = Date.now()
 try {
   const r = await new Imagenes(mkdtempSync(join(tmpdir(), 'otk-'))).buscar(l)
-  console.log(`\nImágenes: ${Object.keys(r).length} de ${l.length}`)
+  console.log(`\nImágenes: ${Object.keys(r).length} de ${l.length} en ${((Date.now() - t0) / 1000).toFixed(1)} s`)
   for (const id of muestra) console.log(`${id}: ${r[id] ?? '—'}`)
 } catch (e) {
   console.log(`\nImágenes: ${e.message}`)

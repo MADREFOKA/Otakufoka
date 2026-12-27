@@ -5,7 +5,7 @@
 export type Perfil = {
   /** Nombre del canal o del programa («Madrefoka», «El podcast otaku»). */
   nombre: string
-  /** Logo: archivo de Medios, URL o vacío (el emblema de la app). */
+  /** Logo: imagen subida (archivo de Medios), URL o vacío (el emblema de la app). */
   logo: string
   /** Color principal (botones del panel y acento de OBS). */
   color: string
@@ -19,6 +19,8 @@ export const PERFIL_DEFECTO: Perfil = { nombre: '', logo: '', color: '#e23a4c', 
 /** Lo que ve el asistente de la primera vez. */
 export type PrimeraVez = { asistente: boolean; tour: boolean }
 export const PRIMERA_VEZ_DEFECTO: PrimeraVez = { asistente: false, tour: false }
+
+export const enlaceLogo = (logo: string) => (!logo || /^https?:/.test(logo) ? logo : `/medios/${encodeURIComponent(logo)}`)
 
 const hex = (x: unknown) => (typeof x === 'string' && /^#[0-9a-f]{6}$/i.test(x) ? x.toLowerCase() : null)
 const txt = (x: unknown, max: number) => (typeof x === 'string' ? x.trim().slice(0, max) : '')

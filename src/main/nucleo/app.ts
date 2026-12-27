@@ -1,5 +1,5 @@
 /** Arranca el núcleo: configuración, datos, motor y servidor. Lo usan Electron y el modo sin ventana. */
-import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { networkInterfaces } from 'node:os'
 import { basename, join } from 'node:path'
 import QRCode from 'qrcode'
@@ -63,10 +63,10 @@ export function ipsLocales(): string[] {
   return ips.sort((a, b) => peso(a) - peso(b))
 }
 
-/** Nombre seguro para un medio subido (sin rutas) y solo de tipos que OBS sabe enseñar o tocar. */
+/** Nombre seguro para un medio subido (sin rutas) y solo imágenes. */
 export function nombreMedio(n: string) {
   const base = basename(n.replace(/\\/g, '/')).normalize('NFC').replace(/[^\p{L}\p{N} ._-]+/gu, '').trim().slice(0, 80)
-  return /\.(png|jpe?g|gif|webp|avif|svg|webm|mp4|wav|mp3|ogg|m4a)$/i.test(base) && !base.startsWith('.') ? base : null
+  return /\.(png|jpe?g|gif|webp|avif)$/i.test(base) && !base.startsWith('.') ? base : null
 }
 
 /** Una imagen de Medios como data URL, para los móviles que juegan por internet (no llegan a este PC). */
@@ -90,14 +90,6 @@ export async function arrancar(o: OpcionesApp) {
   const imagenes = new Imagenes(o.dir, o.fetchWeb)
   const dirMedios = join(dirUsuario, 'Medios')
   mkdirSync(dirMedios, { recursive: true })
-  const listarMedios = () => {
-    try {
-      return readdirSync(dirMedios, { withFileTypes: true }).filter((d) => d.isFile() && !d.name.startsWith('.')).map((d) => d.name).sort().slice(0, 300)
-    } catch {
-      return []
-    }
-  }
-  let medios = listarMedios()
 
   const rutaPartida = join(o.dir, 'partida.json')
   let servidor: Servidor | undefined
@@ -145,7 +137,7 @@ export async function arrancar(o: OpcionesApp) {
     if (viendo) return
     viendo = true
     while (porVer.length) {
-      const r = await buscarImagenes(porVer.splice(0, 6))
+      const r = await buscarImagenes(porVer.splice(0, 15))
       if (!Object.keys(r).length) continue
       almacen.tocar()
       motor.refrescar()
@@ -172,7 +164,7 @@ export async function arrancar(o: OpcionesApp) {
         motor.refrescar()
       } else if (a.t === 'buscarImagenes') {
         if (Array.isArray(a.ids)) void verImagenes(a.ids.slice(0, 60).map(String))
-      } else if (a.t === 'abrirCarpeta') o.abrirCarpeta?.(a.cual === 'medios' ? dirMedios : dirUsuario)
+      } else if (a.t === 'abrirCarpeta') o.abrirCarpeta?.(dirUsuario)
       else if (a.t === 'atajoTecla') {
         const t = a.tecla === null ? null : limpiarTecla(a.tecla)
         if (atajo(String(a.id)) && (t || a.tecla === null)) {
@@ -255,9 +247,8 @@ export async function arrancar(o: OpcionesApp) {
     datos: almacen.info,
     chat: chat.info(),
     twitchListo: !!ajustes.valor.twitchClientId,
-    medios: { carpeta: dirMedios, archivos: medios },
     abrirCarpetas: !!o.abrirCarpeta,
-    carpetas: { usuario: dirUsuario, medios: dirMedios },
+    carpeta: dirUsuario,
     actualizacion: { ...(o.actualizador?.info() ?? { estado: 'no-disponible' }), auto: ajustes.valor.actualizarSola },
     historial: historial.entradas.slice(-100),
     atajos: { teclas: ajustes.valor.atajos, fallidas: teclasFallidas, globales: !!o.teclas },
@@ -302,7 +293,6 @@ export async function arrancar(o: OpcionesApp) {
       if (Array.isArray(c.historial)) historial.reemplazar(c.historial)
       ajustes.restaurar(c.ajustes)
       registrarTeclas()
-      medios = listarMedios()
       motor.refrescar()
       return { ok: true, medios: c.medios.length }
     },
@@ -323,9 +313,8 @@ export async function arrancar(o: OpcionesApp) {
     dirMedios,
     subirMedio: (nombre, datos) => {
       const n = nombreMedio(nombre)
-      if (!n) return { ok: false, error: 'Solo imágenes, gif, vídeos webm/mp4 o sonidos wav/mp3/ogg.' }
+      if (!n) return { ok: false, error: 'Solo imágenes (png, jpg, gif, webp o avif).' }
       writeFileSync(join(dirMedios, n), datos)
-      medios = listarMedios()
       motor.refrescar()
       return { ok: true, nombre: n }
     },

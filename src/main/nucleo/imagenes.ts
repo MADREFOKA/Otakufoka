@@ -10,9 +10,11 @@ import { escribirJson, leerJson } from './config'
 
 const API = 'https://graphql.anilist.co'
 const DIA = 86_400_000
-const POR_PETICION = 6
-/** Su límite puede bajar a 30 peticiones por minuto. */
+const POR_PETICION = 15
+/** Su límite puede bajar a 30 peticiones por minuto: unas pocas seguidas y luego, una cada 2 segundos. */
 const PAUSA = 2100
+const SEGUIDAS = 6
+const ENTRE_SEGUIDAS = 350
 
 type Guardada = { url: string | null; cuando: number }
 type Titulo = { romaji: string | null; english: string | null }
@@ -51,6 +53,8 @@ export class Imagenes {
   private guardadas: Record<string, Guardada>
   private cola: Promise<unknown> = Promise.resolve()
   private libre = 0
+  /** Cuándo salieron las últimas peticiones. */
+  private salidas: number[] = []
 
   constructor(dir: string, private f: typeof fetch = fetch, private pausa = PAUSA) {
     this.ruta = join(dir, 'imagenes.json')
@@ -78,34 +82,38 @@ export class Imagenes {
 
   private async buscarYa(l: { p: Personaje; a: Anime }[]) {
     const r: Record<string, string> = {}
-    let faltan = l.filter(({ p }) => {
+    const nuevas = l.filter(({ p }) => {
       const c = this.conocida(p.id)
       if (c) r[p.id] = c
       return c === undefined
     })
-    for (let ronda = 0; faltan.length && ronda < 5; ronda++) {
-      const ahora = faltan.filter(({ p }) => busquedas(p)[ronda])
-      for (let i = 0; i < ahora.length; i += POR_PETICION) {
-        const grupo = ahora.slice(i, i + POR_PETICION)
-        const listas = await this.pedir(grupo.map(({ p }) => busquedas(p)[ronda]))
+    // Primero todos por su nombre; con los que no salgan, todos sus otros nombres a la vez.
+    const probar = async (intentos: { p: Personaje; a: Anime; texto: string }[]) => {
+      for (let i = 0; i < intentos.length; i += POR_PETICION) {
+        const grupo = intentos.slice(i, i + POR_PETICION)
+        const listas = await this.pedir(grupo.map((x) => x.texto))
         grupo.forEach(({ p, a }, k) => {
-          const url = elegirCandidato(p, a, listas[k])
-          if (url) {
-            r[p.id] = url
-            this.guardadas[p.id] = { url, cuando: Date.now() }
-          }
+          const url = r[p.id] ? null : elegirCandidato(p, a, listas[k])
+          if (!url) return
+          r[p.id] = url
+          this.guardadas[p.id] = { url, cuando: Date.now() }
         })
       }
-      faltan = faltan.filter(({ p }) => !r[p.id])
     }
+    await probar(nuevas.map((x) => ({ ...x, texto: x.p.nombre })))
+    await probar(nuevas.filter(({ p }) => !r[p.id]).flatMap((x) => busquedas(x.p).slice(1).map((texto) => ({ ...x, texto }))))
+    const faltan = nuevas.filter(({ p }) => !r[p.id])
     for (const { p } of faltan) this.guardadas[p.id] = { url: null, cuando: Date.now() }
     escribirJson(this.ruta, this.guardadas)
     return r
   }
 
   private async pedir(nombres: string[], otraVez = true): Promise<Candidato[][]> {
-    await new Promise((s) => setTimeout(s, Math.max(0, this.libre - Date.now())))
-    this.libre = Date.now() + this.pausa
+    const ahora = Date.now()
+    this.salidas = this.salidas.filter((t) => ahora - t < SEGUIDAS * this.pausa)
+    const toca = this.salidas.length < SEGUIDAS ? (this.salidas.at(-1) ?? 0) + Math.min(ENTRE_SEGUIDAS, this.pausa) : this.salidas[0] + SEGUIDAS * this.pausa
+    await new Promise((s) => setTimeout(s, Math.max(0, toca - ahora, this.libre - ahora)))
+    this.salidas.push(Date.now())
     const query = `query(${nombres.map((_, i) => `$q${i}:String`).join(',')}){${nombres
       .map((_, i) => `c${i}:Page(perPage:8){characters(search:$q${i},sort:[SEARCH_MATCH,FAVOURITES_DESC]){name{full alternative}image{large}media(perPage:6,sort:POPULARITY_DESC){nodes{title{romaji english}}}}}`)
       .join(' ')}}`

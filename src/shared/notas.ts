@@ -6,6 +6,18 @@ export type Nota = { version: string; fecha: string; cambios: string[] }
 
 export const NOTAS: Nota[] = [
   {
+    version: '0.3.0',
+    fecha: '2026-12-27',
+    cambios: [
+      'Partidas por tema en los dos juegos: solo rubios, con espada, fuego, villanos, sin poderes… Se pueden combinar.',
+      'Eliges de qué animes salen los personajes: uno, varios o todos. El panel dice cuántos pueden salir y los móviles, de qué va la partida.',
+      'No se repiten los personajes que han salido hace poco.',
+      'Las imágenes cargan bastante más rápido la primera vez.',
+      'Tu logo subido se ve también en los móviles que entran por internet.',
+      'Más simple: fuera la sección «Carpetas». El enlace a tu carpeta está ahora en «Copia de seguridad».',
+    ],
+  },
+  {
     version: '0.2.1',
     fecha: '2026-12-27',
     cambios: ['La lista de «Animes y personajes» enseña las imágenes de los personajes que tienes en pantalla. La primera vez tardan un poco; después quedan guardadas en tu PC.'],

@@ -38,9 +38,8 @@ export type AccionSistema =
   | { t: 'primeraVez'; hecho: Partial<PrimeraVez> }
   | { t: 'disenoCaja'; juego: string; id: string; caja: Partial<Caja> }
   | { t: 'disenoReiniciar'; juego?: string; id?: string }
-  | { t: 'probarMedio'; src: string }
   | { t: 'salaEchar'; id: string }
-  | { t: 'abrirCarpeta'; cual: 'medios' | 'usuario' }
+  | { t: 'abrirCarpeta' }
   | { t: 'appBuscar' }
   | { t: 'historialBorrar'; id?: number }
   | { t: 'atajoTecla'; id: string; tecla: string | null }
@@ -86,12 +85,10 @@ export type Sistema = {
   chat: InfoChat
   /** Falso si aún no hay Client ID de Twitch (no se puede conectar). */
   twitchListo: boolean
-  /** Archivos de la carpeta Medios (animaciones y sonidos), servidos en /medios/. */
-  medios: { carpeta: string; archivos: string[] }
   /** Si este panel puede abrir carpetas del PC (solo la app de escritorio). */
   abrirCarpetas: boolean
-  /** Carpetas del presentador. */
-  carpetas: { usuario: string; medios: string }
+  /** Carpeta de Documentos con sus personajes e imágenes. */
+  carpeta: string
   actualizacion: InfoActualizacion
   /** Las últimas partidas (la más nueva al final). */
   historial: EntradaHistorial[]
@@ -123,5 +120,4 @@ export type VistaPublica = {
   /** Vista pública del juego activo. */
   publica: unknown
   diseno: { tema: Tema; cajas: Record<string, Elemento> }
-  prueba: { src: string; n: number } | null
 }

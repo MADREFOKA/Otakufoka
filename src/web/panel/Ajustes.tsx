@@ -160,16 +160,16 @@ export function Atajos({ v, enviar }: { v: VistaControl; enviar: Enviar }) {
   )
 }
 
-export function CopiaSeguridad({ v }: { v: VistaControl }) {
+export function CopiaSeguridad({ v, enviar }: { v: VistaControl; enviar: Enviar }) {
   const [estado, setEstado] = useState<string | null>(null)
   const pin = v.sistema.pin
   const recuperar = async (f: File) => {
-    if (!confirm(`¿Recuperar «${f.name}»? Se añaden sus medios, y se cambian el perfil, tus animes y personajes, el diseño de OBS, el historial y los atajos por los de la copia.`)) return
+    if (!confirm(`¿Recuperar «${f.name}»? Se añaden sus imágenes, y se cambian el perfil, tus animes y personajes, el diseño de OBS, el historial y los atajos por los de la copia.`)) return
     setEstado('Recuperando…')
     try {
       const r = await fetch('/api/copia', { method: 'POST', body: f, headers: pinGuardado() ? { 'X-Pin': pinGuardado()! } : {} })
       const j = await r.json()
-      setEstado(r.ok ? `Recuperada: ${j.medios} medios, personajes, perfil, diseño, historial y atajos.` : `No se ha podido: ${j.error ?? r.status}`)
+      setEstado(r.ok ? `Recuperada: ${j.medios} imágenes, personajes, perfil, diseño, historial y atajos.` : `No se ha podido: ${j.error ?? r.status}`)
     } catch (e) {
       setEstado(`No se ha podido: ${(e as Error).message}`)
     }
@@ -178,7 +178,7 @@ export function CopiaSeguridad({ v }: { v: VistaControl }) {
     <section className="panel space-y-3 p-5">
       <h2 className="font-display text-xl font-bold">Copia de seguridad</h2>
       <p className="text-niebla">
-        Un .zip con tu perfil, tus animes y personajes, medios, diseño de OBS, historial y atajos. Sirve para pasarlo todo a otro PC. No lleva el PIN ni las sesiones del chat.
+        Un .zip con tu perfil, tus animes y personajes, sus imágenes, diseño de OBS, historial y atajos. Sirve para pasarlo todo a otro PC. No lleva el PIN ni las sesiones del chat.
       </p>
       <div className="flex flex-wrap items-center gap-2">
         <a className="boton boton-principal" href={`/api/copia${esLocal() ? '' : `?pin=${pin}`}`} download>
@@ -190,6 +190,14 @@ export function CopiaSeguridad({ v }: { v: VistaControl }) {
         </label>
         {estado && <span className="text-sm text-niebla" role="status">{estado}</span>}
       </div>
+      {v.sistema.abrirCarpetas && (
+        <p className="text-sm text-niebla">
+          Tus personajes e imágenes se guardan en <code className="text-papel">{v.sistema.carpeta}</code>.{' '}
+          <button className="underline" onClick={() => enviar(null, { t: 'abrirCarpeta' })}>
+            Abrir la carpeta
+          </button>
+        </p>
+      )}
     </section>
   )
 }

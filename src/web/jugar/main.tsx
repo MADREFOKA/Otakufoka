@@ -6,7 +6,7 @@ import { Adivina, Impostor } from './Cartas'
 import { useColorPerfil } from '../comun/perfil'
 import type { VistaImpostorJugador } from '../../shared/juegos/impostor'
 import type { VistaAdivinaJugador } from '../../shared/juegos/adivina'
-import { guardarNombre, nombreGuardado, parametros, useJugador, type EstadoJugador } from './conexion'
+import { guardarNombre, nombreGuardado, parametros, urlImagen, useJugador, type EstadoJugador } from './conexion'
 
 const TEXTO: Record<EstadoJugador, string> = {
   conectando: 'Entrando en la sala…',
@@ -52,6 +52,11 @@ function PedirNombre({ alEntrar }: { alEntrar: (n: string) => void }) {
   )
 }
 
+function Logo({ src }: { src: string }) {
+  const [rota, setRota] = useState(false)
+  return <img src={src && !rota ? urlImagen(src) : 'logo.png'} alt="" onError={() => setRota(true)} className="size-8 rounded object-contain" />
+}
+
 function Sala({ nombre, cambiarNombre }: { nombre: string; cambiarNombre: () => void }) {
   const { vista, estado, jugar } = useJugador(nombre)
   useColorPerfil(vista?.perfil?.color)
@@ -60,7 +65,7 @@ function Sala({ nombre, cambiarNombre }: { nombre: string; cambiarNombre: () => 
     <main className="flex min-h-dvh flex-col p-5">
       {p?.nombre && (
         <div className="mb-3 flex items-center gap-2.5">
-          {p.logo && /^(https?:|app:)/.test(p.logo) ? <img src={p.logo.startsWith('app:') ? p.logo.slice(4) : p.logo} alt="" className="size-8 rounded" /> : <img src="logo.png" alt="" className="size-8" />}
+          <Logo key={p.logo} src={p.logo} />
           <span className="font-display text-xl font-bold">{p.nombre}</span>
           {(p.twitch || p.kick) && (
             <span className="ml-auto flex gap-2 text-sm">

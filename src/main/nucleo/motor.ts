@@ -1,4 +1,4 @@
-import { limpiarPerfil, limpiarPrimeraVez, type Perfil, type PrimeraVez } from '../../shared/perfil'
+import { enlaceLogo, limpiarPerfil, limpiarPrimeraVez, type Perfil, type PrimeraVez } from '../../shared/perfil'
 /**
  * Motor de juego: guarda el estado de todos los juegos y aplica las acciones. Es la única fuente de verdad;
  * las pantallas solo reciben vistas. No sabe nada de red ni de Electron.
@@ -18,8 +18,6 @@ export type EstadoApp = {
   diseno: Diseno
   perfil: Perfil
   primeraVez: PrimeraVez
-  /** Para escuchar o ver en OBS un sonido o animación desde el panel. */
-  prueba?: { src: string; n: number } | null
 }
 
 export type OpcionesMotor = {
@@ -57,9 +55,17 @@ export class Motor {
 
   private leer(g: Partial<EstadoApp>): Omit<EstadoApp, 'sala'> {
     const juegos: Record<string, unknown> = {}
-    for (const [id, e] of Object.entries(g.juegos ?? {})) if (this.modulos.has(id)) juegos[id] = e
+    for (const [id, e] of Object.entries(g.juegos ?? {})) {
+      const m = this.modulos.get(id)
+      if (!m || !e) continue
+      try {
+        juegos[id] = m.recuperar ? m.recuperar(e) : e
+      } catch {
+        // Una partida que no se entiende empieza de cero.
+      }
+    }
     const juego = g.juego && this.modulos.has(g.juego) ? g.juego : null
-    return { juego, juegos, diseno: limpiarDiseno(g.diseno), perfil: limpiarPerfil(g.perfil), primeraVez: limpiarPrimeraVez(g.primeraVez), prueba: null }
+    return { juego, juegos, diseno: limpiarDiseno(g.diseno), perfil: limpiarPerfil(g.perfil), primeraVez: limpiarPrimeraVez(g.primeraVez) }
   }
 
   /** Recupera juegos y diseño de una copia de seguridad (la sala de ahora se queda como está). */
@@ -220,13 +226,6 @@ export class Motor {
         }
         return true
       }
-      case 'probarMedio': {
-        const src = String(a.src ?? '').slice(0, 500)
-        if (!src) return false
-        this.estado = { ...this.estado, prueba: { src, n: (this.estado.prueba?.n ?? 0) + 1 } }
-        this.avisar()
-        return true
-      }
       case 'salaNueva':
         this.abrirSala(this.estado.sala.abierta, true)
         this.o.sistema?.(a)
@@ -319,7 +318,8 @@ export class Motor {
       yo: { id: yo.id, nombre: yo.nombre },
       juego,
       nombreJuego: m?.nombre ?? null,
-      perfil: this.estado.perfil,
+      // El logo subido se manda como enlace a Medios: así llega también a los móviles por internet.
+      perfil: { ...this.estado.perfil, logo: enlaceLogo(this.estado.perfil.logo) },
       privada: m?.jugador ? m.jugador.vista(this.estadoDe(juego!), id, this.ctx()) : null,
     }
   }
@@ -336,8 +336,7 @@ export class Motor {
     const ctx = this.ctx()
     const d = this.estado.diseno
     const diseno = { tema: d.tema, cajas: id ? cajasDe(d, id) : {} }
-    const prueba = this.estado.prueba ?? null
-    if (!id) return { rol: 'publica', ahora: ctx.ahora, juego: null, publica: null, diseno, prueba }
-    return { rol: 'publica', ahora: ctx.ahora, juego: id, publica: this.modulos.get(id)!.publica(this.estadoDe(id), ctx), diseno, prueba }
+    if (!id) return { rol: 'publica', ahora: ctx.ahora, juego: null, publica: null, diseno }
+    return { rol: 'publica', ahora: ctx.ahora, juego: id, publica: this.modulos.get(id)!.publica(this.estadoDe(id), ctx), diseno }
   }
 }

@@ -219,26 +219,9 @@ export function Inicio({ v, enviar, alVerPersonajes }: { v: VistaControl; enviar
 
       <Atajos v={v} enviar={enviar} />
 
-      <CopiaSeguridad v={v} />
+      <CopiaSeguridad v={v} enviar={enviar} />
 
       <Historial v={v} enviar={enviar} />
-
-      {s.abrirCarpetas && (
-        <section className="panel space-y-3 p-5">
-          <h2 className="font-display text-xl font-bold">Carpetas</h2>
-          <p className="text-niebla">
-            Tus personajes («Mis personajes.json») y tus medios (logo, imágenes) están en <code className="text-papel">{s.carpetas.usuario}</code>. Para pasarlos a otro PC, copia esa carpeta.
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <button className="boton" onClick={() => enviar(null, { t: 'abrirCarpeta', cual: 'usuario' })}>
-              Abrir Otakufoka
-            </button>
-            <button className="boton" onClick={() => enviar(null, { t: 'abrirCarpeta', cual: 'medios' })}>
-              Medios
-            </button>
-          </div>
-        </section>
-      )}
       </div>
     </div>
   )

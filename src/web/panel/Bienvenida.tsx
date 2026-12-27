@@ -4,13 +4,13 @@
  * Los dos se pueden volver a abrir desde Inicio → App.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { COLORES_PERFIL, type Perfil } from '../../shared/perfil'
+import { COLORES_PERFIL, enlaceLogo, type Perfil } from '../../shared/perfil'
 import type { VistaControl } from '../../shared/protocolo'
 import type { Enviar } from './main'
-import { ElegirMedio, urlMedio } from './Medios'
+import { BotonSubir } from './Medios'
 import { Tapado } from './Tapado'
 
-export const logoPerfil = (p: Perfil) => (p.logo ? urlMedio(p.logo) : 'logo.png')
+export const logoPerfil = (p: Perfil) => enlaceLogo(p.logo) || 'logo.png'
 
 /** Campos del perfil (se usan en Inicio y en el asistente). */
 function CamposPerfil({ v, enviar, compacto = false }: { v: VistaControl; enviar: Enviar; compacto?: boolean }) {
@@ -18,6 +18,7 @@ function CamposPerfil({ v, enviar, compacto = false }: { v: VistaControl; enviar
   const [nombre, setNombre] = useState(p.nombre)
   const [twitch, setTwitch] = useState(p.twitch)
   const [kick, setKick] = useState(p.kick)
+  const [error, setError] = useState('')
   useEffect(() => setNombre(p.nombre), [p.nombre])
   useEffect(() => setTwitch(p.twitch), [p.twitch])
   useEffect(() => setKick(p.kick), [p.kick])
@@ -37,8 +38,24 @@ function CamposPerfil({ v, enviar, compacto = false }: { v: VistaControl; enviar
           <span className="etiqueta">Logo</span>
           <div className="flex items-center gap-3">
             <img src={logoPerfil(p)} alt="" className="size-9 rounded object-contain" />
-            <ElegirMedio tipo="imagen" valor={p.logo} defecto="" medios={v.sistema.medios.archivos} onCambio={(logo) => poner({ logo })} enviar={enviar} etiqueta="Logo del canal" />
+            <BotonSubir nombre="logo" onSubida={(logo) => poner({ logo })} onError={setError} />
+            <button
+              className="text-sm text-niebla underline"
+              onClick={() => {
+                const u = prompt('Pega la dirección de la imagen (https://…)')?.trim()
+                if (u && /^https:\/\//i.test(u)) poner({ logo: u })
+                else if (u) setError('El enlace tiene que empezar por https://')
+              }}
+            >
+              Pegar enlace
+            </button>
+            {p.logo && (
+              <button className="text-sm text-niebla underline" onClick={() => poner({ logo: '' })}>
+                Quitar
+              </button>
+            )}
           </div>
+          {error && <p className="text-sm text-oro" role="alert">{error}</p>}
         </div>
       </div>
       <div className="space-y-1.5">
