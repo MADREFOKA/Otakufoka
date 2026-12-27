@@ -9,19 +9,25 @@ import { contarEtiquetas, etiquetas, textoPista } from '../campos'
 import type { Anime, Personaje } from '../datos'
 import { definirJuego, type Contexto } from '../juego'
 import { mini, ponerImagen, sinImagen, type AccionImagenes, type Mini } from './mini'
+import { apuntarRecientes, describir, elegibles, limpiarSeleccion, SELECCION, sinRepetir, type AccionSeleccion, type Seleccion } from './seleccion'
 
 export const MIN_IMPOSTOR = 3
 export const MAX_IMPOSTOR = 12
+/** Con menos personajes no hay juego: se adivinaría a la primera. */
+export const MIN_PERSONAJES = 4
 
 export type Carta = { impostor: boolean; personaje: Mini | null; pista: string | null }
 /** El parecido es del mismo anime, de otro o da igual. */
 export type ParecidoDe = 'mismo' | 'otro' | 'igual'
-export type ConfigImpostor = { impostores: 1 | 2; tipo: 'pista' | 'parecido'; parecidoDe: ParecidoDe; dificultad: 2 | 3 | 5 }
+export type ConfigImpostor = { impostores: 1 | 2; tipo: 'pista' | 'parecido'; parecidoDe: ParecidoDe }
 export type Resultado = { expulsado: number | null; empatados?: number[]; eraImpostor?: boolean }
 
 export type EstadoImpostor = {
   fase: 'lobby' | 'ronda' | 'votar' | 'resultado'
   config: ConfigImpostor
+  seleccion: Seleccion
+  /** Ids que han salido hace poco. */
+  recientes: string[]
   partida: number
   ronda: number
   /** Jugadores de la partida (se fijan al empezar; los de la sala que entren luego esperan a la siguiente). */
@@ -48,6 +54,7 @@ export type AccionImpostor =
   | { t: 'lobby' }
   | { t: 'verCartas'; ver: boolean }
   | AccionImagenes
+  | AccionSeleccion
 
 export const impostoresPosibles = (n: number) => (n >= 6 ? 2 : 1)
 const vivos = (e: EstadoImpostor) => e.jugadores.map((_, i) => i).filter((i) => !e.expulsados.includes(i))
@@ -101,11 +108,10 @@ export function pistaImpostor(p: Personaje, personajes: Personaje[], animes: Ani
 function repartir(e: EstadoImpostor, ctx: Contexto): EstadoImpostor {
   const n = e.jugadores.length
   const r = ctx.azar
-  const todos = ctx.datos.personajes
-  const pool = todos.filter((p) => p.dificultad <= e.config.dificultad)
-  const base = pool.length >= 20 ? pool : todos
-  if (!base.length) return e
-  const secreto = base[Math.floor(r() * base.length)]
+  const base = elegibles(ctx.datos, e.seleccion)
+  if (base.length < MIN_PERSONAJES) return e
+  const nuevos = sinRepetir(base, e.recientes, 1)
+  const secreto = nuevos[Math.floor(r() * nuevos.length)]
   const cuantos = Math.min(e.config.impostores, impostoresPosibles(n))
   const impostores = barajar([...Array(n).keys()], r).slice(0, cuantos).sort((a, b) => a - b)
   const otro = parecido(secreto, base, e.config.parecidoDe, r)
@@ -121,6 +127,7 @@ function repartir(e: EstadoImpostor, ctx: Contexto): EstadoImpostor {
   return {
     ...e, fase: 'ronda', partida: e.partida + 1, ronda: 1, cartas, impostores, secreto: mini(secreto), expulsados: [],
     votos: Array(n).fill(null), ultimo: null, ganan: null, habla: Math.floor(r() * n),
+    recientes: apuntarRecientes(e.recientes, [secreto.id]),
   }
 }
 
@@ -156,7 +163,7 @@ const siguienteHabla = (e: EstadoImpostor, desde: number) => {
 }
 
 const inicial = (): EstadoImpostor => ({
-  fase: 'lobby', config: { impostores: 1, tipo: 'pista', parecidoDe: 'igual', dificultad: 3 }, partida: 0, ronda: 1, jugadores: [], cartas: [], impostores: [],
+  fase: 'lobby', config: { impostores: 1, tipo: 'pista', parecidoDe: 'igual' }, seleccion: SELECCION, recientes: [], partida: 0, ronda: 1, jugadores: [], cartas: [], impostores: [],
   secreto: null, expulsados: [], votos: [], ultimo: null, ganan: null, habla: 0, verCartas: false,
 })
 
@@ -165,7 +172,12 @@ export const impostor = definirJuego<EstadoImpostor, AccionImpostor>({
   nombre: 'El impostor',
   descripcion: 'Cartas privadas en el móvil; OBS ve solo lo público.',
   inicial,
-  reiniciar: (e) => ({ ...inicial(), config: e.config }),
+  recuperar: (g) => {
+    const antes = (g.config as { dificultad?: unknown } | undefined)?.dificultad
+    const { impostores, tipo, parecidoDe } = { ...inicial().config, ...g.config }
+    return { ...inicial(), ...g, config: { impostores, tipo, parecidoDe }, seleccion: limpiarSeleccion(g.seleccion ?? { dificultad: antes }) }
+  },
+  reiniciar: (e) => ({ ...inicial(), config: e.config, seleccion: e.seleccion, recientes: e.recientes }),
   aplicar(e, a, ctx) {
     switch (a.t) {
       case 'config': {
@@ -175,10 +187,11 @@ export const impostor = definirJuego<EstadoImpostor, AccionImpostor>({
           impostores: c.impostores === 2 ? 2 : c.impostores === 1 ? 1 : e.config.impostores,
           tipo: c.tipo === 'parecido' || c.tipo === 'pista' ? c.tipo : e.config.tipo,
           parecidoDe: c.parecidoDe === 'mismo' || c.parecidoDe === 'otro' || c.parecidoDe === 'igual' ? c.parecidoDe : e.config.parecidoDe,
-          dificultad: c.dificultad === 2 || c.dificultad === 3 || c.dificultad === 5 ? c.dificultad : e.config.dificultad,
         }
         return { ...e, config }
       }
+      case 'seleccion':
+        return e.fase === 'lobby' || e.ganan ? { ...e, seleccion: limpiarSeleccion(a.seleccion, e.seleccion) } : e
       case 'empezar':
       case 'otra': {
         if (a.t === 'empezar' ? e.fase !== 'lobby' : !(e.fase === 'resultado' && e.ganan)) return e
@@ -194,7 +207,7 @@ export const impostor = definirJuego<EstadoImpostor, AccionImpostor>({
       case 'siguiente':
         return e.fase === 'resultado' && !e.ganan ? { ...e, fase: 'ronda', ronda: e.ronda + 1, ultimo: null, habla: siguienteHabla(e, e.habla) } : e
       case 'lobby':
-        return e.fase === 'lobby' ? e : { ...inicial(), config: e.config, partida: e.partida }
+        return e.fase === 'lobby' ? e : { ...inicial(), config: e.config, seleccion: e.seleccion, recientes: e.recientes, partida: e.partida }
       case 'verCartas':
         return e.verCartas === !!a.ver ? e : { ...e, verCartas: !!a.ver }
       case 'imagenes':
@@ -209,11 +222,12 @@ export const impostor = definirJuego<EstadoImpostor, AccionImpostor>({
     return ids.length ? [{ t: 'imagenes', ids }] : []
   },
   jugador: {
-    vista: (e, id): VistaImpostorJugador => {
+    vista: (e, id, ctx): VistaImpostorJugador => {
       const yo = e.jugadores.findIndex((j) => j.id === id)
       const fin = e.fase === 'resultado' && !!e.ganan
       return {
         fase: e.fase,
+        tema: describir(ctx.datos, e.seleccion),
         enPartida: yo >= 0,
         yo,
         carta: e.fase !== 'lobby' && yo >= 0 ? e.cartas[yo] ?? null : null,
@@ -245,6 +259,8 @@ export const impostor = definirJuego<EstadoImpostor, AccionImpostor>({
     secreto: e.verCartas || (e.fase === 'resultado' && !!e.ganan) ? e.secreto : null,
     votado: e.votos.map((x) => x !== null && x !== undefined),
     votos: [],
+    disponibles: elegibles(ctx.datos, e.seleccion).length,
+    recientes: [],
     conectados: ctx.sala.jugadores.filter((j) => j.conectado).length,
     maxImpostores: impostoresPosibles(Math.max(ctx.sala.jugadores.filter((j) => j.conectado).length, e.jugadores.length)),
   }),
@@ -269,6 +285,8 @@ export const impostor = definirJuego<EstadoImpostor, AccionImpostor>({
 
 export type VistaImpostorJugador = {
   fase: EstadoImpostor['fase']
+  /** De qué personajes se juega («» si no se ha limitado). */
+  tema: string
   enPartida: boolean
   yo: number
   carta: Carta | null
@@ -282,7 +300,7 @@ export type VistaImpostorJugador = {
   solucion: { impostores: number[]; secreto: Mini | null } | null
 }
 
-export type VistaImpostorControl = Omit<EstadoImpostor, 'votos'> & { votos: []; votado: boolean[]; conectados: number; maxImpostores: number }
+export type VistaImpostorControl = Omit<EstadoImpostor, 'votos'> & { votos: []; votado: boolean[]; disponibles: number; conectados: number; maxImpostores: number }
 
 export type VistaImpostorPublica = {
   fase: EstadoImpostor['fase']

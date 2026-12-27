@@ -15,6 +15,9 @@ function Foto({ p }: { p: Mini }) {
   )
 }
 
+/** De qué personajes se juega, si el presentador lo ha limitado. */
+const Tema = ({ t }: { t: string }) => (t ? <p className="text-sm text-niebla">Personajes: <strong className="text-papel">{t}</strong></p> : null)
+
 /** Carta del impostor: se tapa y se destapa con el dedo, para que no la vea quien esté al lado. */
 function Carta({ v }: { v: VistaImpostorJugador }) {
   const [ver, setVer] = useState(false)
@@ -59,6 +62,7 @@ export function Impostor({ v, jugar }: { v: VistaImpostorJugador; jugar: (a: unk
       <div className="space-y-2">
         <p className="font-display text-2xl font-bold">El impostor</p>
         <p className="text-niebla">{v.fase === 'lobby' ? 'Esperando a que el presentador reparta las cartas…' : 'Esta partida ya ha empezado. Entras en la siguiente.'}</p>
+        <Tema t={v.tema} />
       </div>
     )
   const nombre = (i: number | null) => (i === null ? '' : v.jugadores[i]?.nombre ?? '')
@@ -70,6 +74,7 @@ export function Impostor({ v, jugar }: { v: VistaImpostorJugador; jugar: (a: unk
           Ronda {v.ronda} · empieza <strong className="text-oro">{v.habla === v.yo ? 'tú' : nombre(v.habla)}</strong>
         </p>
       )}
+      <Tema t={v.tema} />
       {v.fase !== 'votar' && <Carta v={v} />}
       {v.fase === 'votar' && (
         <div className="space-y-3">
@@ -125,11 +130,13 @@ export function Adivina({ v, jugar }: { v: VistaAdivinaJugador; jugar: (a: unkno
       <div className="space-y-2">
         <p className="font-display text-2xl font-bold">Adivina el personaje</p>
         <p className="text-niebla">{v.fase === 'lobby' ? 'Esperando a que el presentador reparta los personajes…' : 'Esta partida ya ha empezado. Entras en la siguiente.'}</p>
+        <Tema t={v.tema} />
       </div>
     )
   const ocultos = v.otros.filter((o) => o.oculto).length
   return (
     <div className="w-full max-w-md space-y-4">
+      <Tema t={v.tema} />
       <div className="panel space-y-2 p-4">
         {v.acertado !== null && v.miPersonaje ? (
           <>

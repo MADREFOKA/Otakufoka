@@ -91,28 +91,43 @@ describe('datos del usuario', () => {
 })
 
 describe('imágenes', () => {
-  const c = (full: string, titulo: string, url: string): Candidato => ({ name: { full, alternative: [] }, image: { large: url }, media: { nodes: [{ title: { romaji: titulo, english: null } }] } })
-  const kimetsu = DATOS.animes.find((a) => a.id === 'kimetsu-no-yaiba')!
+  const c = (full: string, url: string): Candidato => ({ name: { full, alternative: [] }, image: { large: url } })
+  const naruto = DATOS.personajes.filter((p) => p.anime === 'naruto')
 
-  it('solo vale si es de su anime y se parece el nombre', () => {
-    const t = de('Tanjiro Kamado')
-    expect(elegirCandidato(t, kimetsu, [c('Tanjiro Otro', 'Otra serie', 'https://x/1.jpg')])).toBeNull()
-    expect(elegirCandidato(t, kimetsu, [c('Nezuko Kamado', 'Kimetsu no Yaiba', 'https://x/2.jpg'), c('Tanjirou Kamado', 'Kimetsu no Yaiba: Yuukaku-hen', 'https://x/3.jpg')])).toBe('https://x/3.jpg')
+  it('reconoce otras romanizaciones y no confunde a los de la misma familia', () => {
+    const kimetsu = DATOS.personajes.filter((p) => p.anime === 'kimetsu-no-yaiba')
+    expect(elegirCandidato(de('Tanjiro Kamado'), [c('Nezuko Kamado', 'https://x/2.jpg'), c('Tanjirou Kamado', 'https://x/3.jpg')], kimetsu)?.url).toBe('https://x/3.jpg')
+    expect(elegirCandidato(de('Madara Uchiha'), [c('Sasuke Uchiha', 'https://x/s.jpg')], naruto)).toBeNull()
   })
-  it('pide en grupos, prueba con el alias, guarda lo encontrado y no repite', async () => {
-    let peticiones = 0
+  it('una consulta por anime sirve para todos los suyos; los que falten, por su nombre; y no repite', async () => {
+    const consultas: string[] = []
     const f = (async (_u: unknown, init: RequestInit) => {
-      peticiones++
-      const { variables } = JSON.parse(String(init.body)) as { variables: Record<string, string> }
-      const data = Object.fromEntries(Object.entries(variables).map(([k, n]) => [k.replace('q', 'c'), { characters: n === 'Goku' ? [c('Gokuu Son', 'Dragon Ball', 'https://x/goku.jpg')] : [] }]))
+      const { query, variables } = JSON.parse(String(init.body)) as { query: string; variables: Record<string, string> }
+      const data = Object.fromEntries(
+        Object.entries(variables).map(([k, n]) => {
+          consultas.push(n)
+          const media = [{ title: { romaji: 'NARUTO', english: null }, characters: { nodes: [c('Naruto Uzumaki', 'https://x/n.jpg'), c('Gaara', 'https://x/g.jpg')] } }]
+          return [k.replace('q', 'c'), query.includes('type:ANIME') ? { media } : { characters: n === 'Pain' ? [{ ...c('Pain', 'https://x/p.jpg'), media: { nodes: media } }] : [] }]
+        }),
+      )
       return new Response(JSON.stringify({ data }))
     }) as typeof fetch
     const dir = carpeta()
-    const goku = [{ p: de('Son Goku'), a: DATOS.animes.find((a) => a.id === 'dragon-ball')! }]
-    expect(await new Imagenes(dir, f, 0).buscar(goku)).toEqual({ 'dragon-ball/son-goku': 'https://x/goku.jpg' })
-    expect(peticiones).toBe(2)
-    expect(await new Imagenes(dir, f, 0).buscar(goku)).toEqual({ 'dragon-ball/son-goku': 'https://x/goku.jpg' })
-    expect(peticiones).toBe(2)
+    const a = DATOS.animes.find((x) => x.id === 'naruto')!
+    const im = new Imagenes(dir, f)
+    expect(await im.buscar([{ p: de('Naruto Uzumaki'), a }, { p: de('Pain'), a }], DATOS.personajes)).toEqual({ 'naruto/naruto-uzumaki': 'https://x/n.jpg', 'naruto/pain': 'https://x/p.jpg' })
+    expect(consultas).toEqual(['Naruto', 'Pain'])
+    // Gaara vino con la primera consulta, y al reabrir la app se recuerda.
+    expect(await new Imagenes(dir, f).buscar([{ p: de('Gaara'), a }], DATOS.personajes)).toEqual({ 'naruto/gaara': 'https://x/g.jpg' })
+    expect(consultas).toHaveLength(2)
+  })
+  it('deja consultas libres para las partidas aunque el panel pida muchas', async () => {
+    const f = (async (_u: unknown, i: RequestInit) => new Response(JSON.stringify({ data: Object.fromEntries(Object.keys(JSON.parse(String(i.body)).variables).map((k) => [k.replace('q', 'c'), { media: [], characters: [] }])) }))) as typeof fetch
+    const im = new Imagenes(carpeta(), f)
+    expect(im.hayHueco()).toBe(true)
+    await im.buscar(DATOS.animes.slice(0, 5).map((a) => ({ a, p: DATOS.personajes.find((p) => p.anime === a.id)! })), DATOS.personajes)
+    await im.buscar(DATOS.animes.slice(5, 7).map((a) => ({ a, p: DATOS.personajes.find((p) => p.anime === a.id)! })), DATOS.personajes)
+    expect(im.hayHueco()).toBe(false)
   })
   it('al repartir se piden y, al llegar, salen en la partida', () => {
     let ids: string[] = []

@@ -1,19 +1,14 @@
 /** Paneles de los juegos con móviles: El impostor y Adivina el personaje. */
-import { MAX_IMPOSTOR, MIN_IMPOSTOR, type VistaImpostorControl } from '../../shared/juegos/impostor'
+import { MAX_IMPOSTOR, MIN_IMPOSTOR, MIN_PERSONAJES, type VistaImpostorControl } from '../../shared/juegos/impostor'
 import { MIN_ADIVINA, type VistaAdivinaControl } from '../../shared/juegos/adivina'
 import type { VistaControl } from '../../shared/protocolo'
 import { Imagen } from '../comun/Imagen'
 import type { Enviar } from './main'
 import { Sala } from './Sala'
 import { PresentadorJuega } from './PresentadorJuega'
+import { SelectorPersonajes } from './SelectorPersonajes'
 
 const opcion = (activo: boolean) => `boton ${activo ? 'boton-principal' : ''}`
-
-const DIFICULTADES = [
-  [2, 'Muy conocidos'],
-  [3, 'Conocidos'],
-  [5, 'Todos'],
-] as const
 
 export function PanelImpostor({ v, enviar }: { v: VistaControl; enviar: Enviar }) {
   const e = v.control.impostor as VistaImpostorControl | undefined
@@ -38,7 +33,7 @@ export function PanelImpostor({ v, enviar }: { v: VistaControl; enviar: Enviar }
         </div>
 
         {puedeConfig && (
-          <div className="grid gap-4 md:grid-cols-3">
+          <div className="grid gap-4 md:grid-cols-2">
             <fieldset className="space-y-2">
               <legend className="etiqueta">Impostores</legend>
               <div className="flex gap-2">
@@ -72,22 +67,16 @@ export function PanelImpostor({ v, enviar }: { v: VistaControl; enviar: Enviar }
               )}
               <p className="text-xs text-niebla">{e.config.tipo === 'pista' ? 'Sabe que es el impostor. La pista dice algo de su pelo, su poder, su arma…' : 'Recibe otro personaje y no sabe que es el impostor.'}</p>
             </fieldset>
-            <fieldset className="space-y-2">
-              <legend className="etiqueta">Personajes</legend>
-              <div className="flex flex-wrap gap-2">
-                {DIFICULTADES.map(([d, t]) => (
-                  <button key={d} className={opcion(e.config.dificultad === d)} onClick={() => a({ t: 'config', config: { dificultad: d } })}>
-                    {t}
-                  </button>
-                ))}
-              </div>
-            </fieldset>
           </div>
+        )}
+
+        {puedeConfig && (
+          <SelectorPersonajes v={v} s={e.seleccion} disponibles={e.disponibles} minimo={MIN_PERSONAJES} onCambio={(seleccion) => a({ t: 'seleccion', seleccion })} />
         )}
 
         <div className="flex flex-wrap gap-2">
           {e.fase === 'lobby' && (
-            <button className="boton boton-principal" disabled={e.conectados < MIN_IMPOSTOR} onClick={() => a({ t: 'empezar' })}>
+            <button className="boton boton-principal" disabled={e.conectados < MIN_IMPOSTOR || e.disponibles < MIN_PERSONAJES} onClick={() => a({ t: 'empezar' })}>
               Repartir cartas
             </button>
           )}
@@ -107,7 +96,7 @@ export function PanelImpostor({ v, enviar }: { v: VistaControl; enviar: Enviar }
             </button>
           )}
           {fin && (
-            <button className="boton boton-principal" disabled={e.conectados < MIN_IMPOSTOR} onClick={() => a({ t: 'otra' })}>
+            <button className="boton boton-principal" disabled={e.conectados < MIN_IMPOSTOR || e.disponibles < MIN_PERSONAJES} onClick={() => a({ t: 'otra' })}>
               Otra partida
             </button>
           )}
@@ -168,21 +157,18 @@ export function PanelAdivina({ v, enviar }: { v: VistaControl; enviar: Enviar })
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <span className="etiqueta mr-1">Personajes</span>
-          {DIFICULTADES.map(([d, t]) => (
-            <button key={d} className={opcion(e.dificultad === d)} disabled={e.fase === 'jugando'} onClick={() => a({ t: 'dificultad', dificultad: d })}>
-              {t}
-            </button>
-          ))}
-          <label className="ml-auto flex items-center gap-2 text-sm text-niebla">
+          <label className="flex items-center gap-2 text-sm text-niebla">
             <input type="checkbox" checked={e.verPersonajes} onChange={(x) => a({ t: 'verPersonajes', ver: x.target.checked })} />
             OBS enseña los personajes
           </label>
           <PresentadorJuega si={e.presentadorJuega} onCambio={(si) => a({ t: 'presentadorJuega', si })} texto="no ves ningún personaje hasta que se acierta" />
         </div>
+        {e.fase !== 'jugando' && (
+          <SelectorPersonajes v={v} s={e.seleccion} disponibles={e.disponibles} minimo={Math.max(MIN_ADIVINA, e.conectados)} onCambio={(seleccion) => a({ t: 'seleccion', seleccion })} />
+        )}
         <div className="flex flex-wrap gap-2">
           {e.fase !== 'jugando' && (
-            <button className="boton boton-principal" disabled={e.conectados < MIN_ADIVINA} onClick={() => a({ t: 'empezar' })}>
+            <button className="boton boton-principal" disabled={e.conectados < MIN_ADIVINA || e.disponibles < e.conectados} onClick={() => a({ t: 'empezar' })}>
               {e.fase === 'fin' ? 'Repartir otra vez' : 'Repartir personajes'}
             </button>
           )}

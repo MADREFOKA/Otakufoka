@@ -1,13 +1,13 @@
 import '../comun/estilos.css'
 import './overlay.css'
-import { StrictMode, useEffect, useRef, useState, type ReactNode } from 'react'
+import { StrictMode, useEffect, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { OverlayAdivina, OverlayImpostor } from './Sala'
 import type { VistaImpostorPublica } from '../../shared/juegos/impostor'
 import type { VistaAdivinaPublica } from '../../shared/juegos/adivina'
 import { useConexion } from '../comun/conexion'
 import type { VistaPublica } from '../../shared/protocolo'
-import { Caja, EDITAR, esVideo, fuente, ProveedorDiseno, variablesTema, esSonido } from './diseno'
+import { Caja, EDITAR, ProveedorDiseno, variablesTema } from './diseno'
 
 /** Lienzo fijo de 1920×1080 escalado a la ventana: se ve igual en OBS y en la vista previa. */
 function Lienzo({ vista, children }: { vista: VistaPublica; children: ReactNode }) {
@@ -27,38 +27,6 @@ function Lienzo({ vista, children }: { vista: VistaPublica; children: ReactNode 
       <ProveedorDiseno cajas={vista.diseno.cajas} escala={escala}>
         {children}
       </ProveedorDiseno>
-      <Prueba prueba={vista.prueba} />
-    </div>
-  )
-}
-
-/** «Probar» desde el panel: suena o se ve en OBS el medio elegido (no se repite al abrir OBS). */
-function Prueba({ prueba }: { prueba: VistaPublica['prueba'] }) {
-  const visto = useRef<number | null>(null)
-  const [ver, setVer] = useState<{ n: number; src: string } | null>(null)
-  useEffect(() => {
-    if (!prueba) return
-    if (visto.current === null) {
-      visto.current = prueba.n
-      return
-    }
-    if (prueba.n === visto.current) return
-    visto.current = prueba.n
-    if (esSonido(prueba.src)) void new Audio(fuente(prueba.src)).play().catch(() => {})
-    else {
-      setVer(prueba)
-      const t = setTimeout(() => setVer((x) => (x?.n === prueba.n ? null : x)), 4000)
-      return () => clearTimeout(t)
-    }
-  }, [prueba])
-  if (!ver) return null
-  return (
-    <div key={ver.n} className="pointer-events-none absolute inset-0 z-50 grid place-items-center">
-      {esVideo(ver.src) ? (
-        <video src={fuente(ver.src)} autoPlay playsInline className="max-h-[900px] max-w-[1600px]" onEnded={() => setVer(null)} />
-      ) : (
-        <img src={fuente(ver.src)} alt="" className="max-h-[800px] max-w-[1400px]" />
-      )}
     </div>
   )
 }
@@ -87,7 +55,7 @@ function Overlay() {
   let vista = v0 as VistaPublica
   if (EDITAR) {
     if (!editor) return null
-    vista = { ...vista, diseno: editor, prueba: null }
+    vista = { ...vista, diseno: editor }
     // Juego que no está en marcha: solo los huecos para colocarlos.
     if (vista.juego !== EDITAR)
       return (

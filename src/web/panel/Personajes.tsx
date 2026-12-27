@@ -6,7 +6,7 @@ import type { VistaControl } from '../../shared/protocolo'
 import { normalizar } from '../../shared/texto'
 import { Imagen } from '../comun/Imagen'
 import type { Enviar } from './main'
-import { subir } from './Medios'
+import { BotonSubir } from './Medios'
 import { useDatos, type DatosConImagenes } from './useDatos'
 
 const FAMA = ['', 'Muy conocido', 'Conocido', 'Algo conocido', 'Poco conocido', 'Muy difícil']
@@ -249,19 +249,6 @@ function Dialogo({ titulo, alCerrar, children, pie }: { titulo: string; alCerrar
   )
 }
 
-/** Reduce una foto antes de subirla: así pesa poco y llega bien a los móviles por internet. */
-async function reducir(f: File, nombre: string): Promise<File> {
-  const b = await createImageBitmap(f)
-  const k = Math.min(1, 640 / Math.max(b.width, b.height))
-  const c = document.createElement('canvas')
-  c.width = Math.round(b.width * k)
-  c.height = Math.round(b.height * k)
-  c.getContext('2d')!.drawImage(b, 0, 0, c.width, c.height)
-  const blob = await new Promise<Blob | null>((r) => c.toBlob(r, 'image/webp', 0.85))
-  if (!blob) throw new Error('no se ha podido leer la imagen')
-  return new File([blob], `${nombre}.${blob.type.split('/')[1]}`, { type: blob.type })
-}
-
 function Opciones({ c, p, poner }: { c: Campo; p: Personaje; poner: (x: Partial<Personaje>) => void }) {
   const v = valoresDe(p, c.id)
   if (!c.varios)
@@ -368,30 +355,7 @@ function Ficha({ p: inicial, d, enviar, alCerrar }: { p: Personaje; d: DatosConI
       <div className="grid gap-5 sm:grid-cols-[10rem_1fr]">
         <div className="space-y-2">
           <Imagen key={src} src={src} alt={p.nombre || '?'} className="aspect-[3/4] w-full rounded-lg object-top text-6xl" />
-          <label className={`boton w-full text-sm ${subiendo ? 'opacity-50' : ''}`}>
-            {subiendo ? 'Subiendo…' : 'Subir imagen'}
-            <input
-              type="file"
-              accept="image/*"
-              className="sr-only"
-              disabled={subiendo}
-              onChange={async (e) => {
-                const f = e.target.files?.[0]
-                e.target.value = ''
-                if (!f) return
-                setSubiendo(true)
-                setError('')
-                try {
-                  const r = await subir(await reducir(f, `${crearId(p.nombre || 'personaje')}-${Date.now().toString(36)}`))
-                  if (!r.ok || !r.nombre) throw new Error(r.error ?? 'error al guardarla')
-                  poner({ imagen: `/medios/${encodeURIComponent(r.nombre)}` })
-                } catch (x) {
-                  setError(`No se ha podido subir: ${(x as Error).message}.`)
-                }
-                setSubiendo(false)
-              }}
-            />
-          </label>
+          <BotonSubir className="w-full" nombre={crearId(p.nombre || 'personaje')} onSubida={(n) => poner({ imagen: `/medios/${encodeURIComponent(n)}` })} onError={setError} onOcupado={setSubiendo} />
           {p.imagen && (
             <button className="w-full text-sm text-niebla underline" onClick={() => poner({ imagen: null })}>
               Quitar la mía

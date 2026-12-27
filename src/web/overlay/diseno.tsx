@@ -166,8 +166,3 @@ export function Caja({ id, children, className = '' }: { id: string; children?: 
     </>
   )
 }
-
-/** Fuente de un medio: archivo de la carpeta Medios, de los que trae la app, o una URL. */
-export const fuente = (s: string) => (/^https?:\/\//i.test(s) ? s : s.startsWith('app:') ? `${s.slice(4)}` : `/medios/${encodeURIComponent(s)}`)
-export const esVideo = (s: string) => /\.(webm|mp4|mov)(\?|$)/i.test(s)
-export const esSonido = (s: string) => /\.(wav|mp3|ogg|m4a)(\?|$)/i.test(s)

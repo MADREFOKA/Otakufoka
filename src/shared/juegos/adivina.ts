@@ -6,6 +6,7 @@
  */
 import { definirJuego, type Contexto } from '../juego'
 import { mini, ponerImagen, sinImagen, type AccionImagenes, type Mini } from './mini'
+import { apuntarRecientes, describir, elegibles, limpiarSeleccion, SELECCION, sinRepetir, type AccionSeleccion, type Seleccion } from './seleccion'
 
 export const MIN_ADIVINA = 2
 export const MAX_ADIVINA = 16
@@ -14,7 +15,9 @@ export type JugadorAdivina = { id: string; nombre: string; personaje: Mini; acer
 
 export type EstadoAdivina = {
   fase: 'lobby' | 'jugando' | 'fin'
-  dificultad: 2 | 3 | 5
+  seleccion: Seleccion
+  /** Ids que han salido hace poco. */
+  recientes: string[]
   jugadores: JugadorAdivina[]
   /** Orden en que van acertando (para el siguiente número). */
   aciertos: number
@@ -26,7 +29,7 @@ export type EstadoAdivina = {
 }
 
 export type AccionAdivina =
-  | { t: 'dificultad'; dificultad: 2 | 3 | 5 }
+  | AccionSeleccion
   | { t: 'empezar' }
   | { t: 'otro'; i: number }
   | { t: 'acertado'; i: number; si: boolean }
@@ -38,11 +41,9 @@ export type AccionAdivina =
   | { t: 'presentadorJuega'; si: boolean }
   | AccionImagenes
 
-/** Personajes distintos al azar (de los conocidos que pida la dificultad, si hay bastantes). */
-function sacar(ctx: Contexto, dificultad: number, n: number, evitar: string[] = []): Mini[] {
-  const todos = ctx.datos.personajes.filter((p) => !evitar.includes(p.id))
-  const conocidos = todos.filter((p) => p.dificultad <= dificultad)
-  const a = conocidos.length >= n ? conocidos : todos
+/** Personajes distintos al azar, de los elegidos para jugar (y sin repetir los de hace poco, si hay bastantes). */
+function sacar(ctx: Contexto, e: EstadoAdivina, n: number, evitar: string[] = []): Mini[] {
+  const a = [...sinRepetir(elegibles(ctx.datos, e.seleccion).filter((p) => !evitar.includes(p.id)), e.recientes, n)]
   const r: Mini[] = []
   while (r.length < n && a.length) r.push(mini(a.splice(Math.floor(ctx.azar() * a.length), 1)[0]))
   return r
@@ -51,26 +52,27 @@ function sacar(ctx: Contexto, dificultad: number, n: number, evitar: string[] = 
 const quedan = (e: EstadoAdivina) => e.jugadores.map((_, i) => i).filter((i) => e.jugadores[i].acertado === null)
 const terminar = (e: EstadoAdivina): EstadoAdivina => (quedan(e).length === 0 ? { ...e, fase: 'fin', turno: null } : e)
 
-const inicial = (): EstadoAdivina => ({ fase: 'lobby', dificultad: 3, jugadores: [], aciertos: 0, turno: null, verPersonajes: true, presentadorJuega: false })
+const inicial = (): EstadoAdivina => ({ fase: 'lobby', seleccion: SELECCION, recientes: [], jugadores: [], aciertos: 0, turno: null, verPersonajes: true, presentadorJuega: false })
 
 export const adivina = definirJuego<EstadoAdivina, AccionAdivina>({
   id: 'adivina',
   nombre: 'Adivina el personaje',
   descripcion: 'Cada uno ve el personaje de los demás en el móvil, menos el suyo, y tiene que adivinarlo.',
   inicial,
-  reiniciar: (e) => ({ ...inicial(), dificultad: e.dificultad, verPersonajes: e.verPersonajes, presentadorJuega: e.presentadorJuega }),
+  recuperar: (g) => ({ ...inicial(), ...g, seleccion: limpiarSeleccion(g.seleccion ?? { dificultad: (g as { dificultad?: unknown }).dificultad }) }),
+  reiniciar: (e) => ({ ...inicial(), seleccion: e.seleccion, recientes: e.recientes, verPersonajes: e.verPersonajes, presentadorJuega: e.presentadorJuega }),
   aplicar(e, a, ctx) {
     switch (a.t) {
-      case 'dificultad':
-        return [2, 3, 5].includes(a.dificultad) && a.dificultad !== e.dificultad ? { ...e, dificultad: a.dificultad } : e
+      case 'seleccion':
+        return e.fase === 'jugando' ? e : { ...e, seleccion: limpiarSeleccion(a.seleccion, e.seleccion) }
       case 'empezar': {
         if (e.fase === 'jugando') return e
         const sala = ctx.sala.jugadores.filter((j) => j.conectado).slice(0, MAX_ADIVINA)
         if (sala.length < MIN_ADIVINA) return e
-        const ps = sacar(ctx, e.dificultad, sala.length)
+        const ps = sacar(ctx, e, sala.length)
         if (ps.length < sala.length) return e
         return {
-          ...e, fase: 'jugando', aciertos: 0, turno: 0,
+          ...e, fase: 'jugando', aciertos: 0, turno: 0, recientes: apuntarRecientes(e.recientes, ps.map((p) => p.id)),
           jugadores: sala.map((j, i) => ({ id: j.id, nombre: j.nombre, personaje: ps[i], acertado: null, ocultos: [] })),
         }
       }
@@ -79,9 +81,9 @@ export const adivina = definirJuego<EstadoAdivina, AccionAdivina>({
         const i = Number(a.i)
         const j = e.jugadores[i]
         if (e.fase !== 'jugando' || !j) return e
-        const [p] = sacar(ctx, e.dificultad, 1, e.jugadores.map((x) => x.personaje.id))
+        const [p] = sacar(ctx, e, 1, e.jugadores.map((x) => x.personaje.id))
         if (!p) return e
-        return { ...e, jugadores: e.jugadores.map((x, k) => (k === i ? { ...x, personaje: p, acertado: null } : x)) }
+        return { ...e, recientes: apuntarRecientes(e.recientes, [p.id]), jugadores: e.jugadores.map((x, k) => (k === i ? { ...x, personaje: p, acertado: null } : x)) }
       }
       case 'acertado': {
         const i = Number(a.i)
@@ -104,7 +106,7 @@ export const adivina = definirJuego<EstadoAdivina, AccionAdivina>({
       case 'terminar':
         return e.fase === 'jugando' ? { ...e, fase: 'fin', turno: null } : e
       case 'lobby':
-        return e.fase === 'lobby' ? e : { ...inicial(), dificultad: e.dificultad, verPersonajes: e.verPersonajes, presentadorJuega: e.presentadorJuega }
+        return e.fase === 'lobby' ? e : { ...inicial(), seleccion: e.seleccion, recientes: e.recientes, verPersonajes: e.verPersonajes, presentadorJuega: e.presentadorJuega }
       case 'presentadorJuega':
         // Si juega, OBS deja de enseñar los personajes (si no, los vería en la vista previa o en el directo).
         return e.presentadorJuega === !!a.si ? e : { ...e, presentadorJuega: !!a.si, verPersonajes: a.si ? false : e.verPersonajes }
@@ -121,11 +123,12 @@ export const adivina = definirJuego<EstadoAdivina, AccionAdivina>({
     return ids.length ? [{ t: 'imagenes', ids }] : []
   },
   jugador: {
-    vista: (e, id): VistaAdivinaJugador => {
+    vista: (e, id, ctx): VistaAdivinaJugador => {
       const yo = e.jugadores.findIndex((j) => j.id === id)
       const mio = e.jugadores[yo]
       return {
         fase: e.fase,
+        tema: describir(ctx.datos, e.seleccion),
         enPartida: yo >= 0,
         yo,
         acertado: mio?.acertado ?? null,
@@ -165,6 +168,8 @@ export const adivina = definirJuego<EstadoAdivina, AccionAdivina>({
     ...e,
     // Si el presentador juega, no ve ningún personaje hasta que se acierta o termina.
     jugadores: e.jugadores.map((j) => (e.presentadorJuega && j.acertado === null && e.fase !== 'fin' ? { ...j, personaje: { id: '', nombre: '???', imagen: null }, ocultos: [] } : { ...j, ocultos: [] })),
+    disponibles: elegibles(ctx.datos, e.seleccion).length,
+    recientes: [],
     conectados: ctx.sala.jugadores.filter((j) => j.conectado).length,
   }),
   publica: (e): VistaAdivinaPublica => ({
@@ -180,6 +185,8 @@ export const adivina = definirJuego<EstadoAdivina, AccionAdivina>({
 
 export type VistaAdivinaJugador = {
   fase: EstadoAdivina['fase']
+  /** De qué personajes se juega («» si no se ha limitado). */
+  tema: string
   enPartida: boolean
   yo: number
   acertado: number | null
@@ -187,7 +194,7 @@ export type VistaAdivinaJugador = {
   turno: number | null
   otros: { nombre: string; personaje: Mini | null; acertado: number | null; oculto: boolean; yo: boolean }[]
 }
-export type VistaAdivinaControl = EstadoAdivina & { conectados: number }
+export type VistaAdivinaControl = EstadoAdivina & { disponibles: number; conectados: number }
 export type VistaAdivinaPublica = {
   fase: EstadoAdivina['fase']
   turno: number | null

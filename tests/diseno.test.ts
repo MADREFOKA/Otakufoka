@@ -44,12 +44,6 @@ describe('diseño de OBS', () => {
     expect(d.juegos).toEqual({ adivina: { jugadores: { x: 0, escala: 3 } } })
     expect(cajasDe(d, 'adivina').jugadores.escala).toBe(3)
   })
-
-  it('probar un medio desde el panel llega a OBS', () => {
-    const m = new Motor({ modulos: MODULOS, datos: () => DATOS })
-    m.aplicar(null, { t: 'probarMedio', src: 'app:logo.png' })
-    expect(m.vistaPublica().prueba).toEqual({ src: 'app:logo.png', n: 1 })
-  })
 })
 
 describe('subir medios', () => {
@@ -63,18 +57,17 @@ describe('subir medios', () => {
   })
   afterAll(() => app.cerrar())
 
-  it('solo tipos de imagen, vídeo o sonido y sin salir de la carpeta', () => {
-    expect(nombreMedio('..\\\\..\\\\bien.wav')).toBe('bien.wav')
+  it('solo imágenes y sin salir de la carpeta', () => {
+    expect(nombreMedio('..\\\\..\\\\bien.png')).toBe('bien.png')
     expect(nombreMedio('virus.exe')).toBeNull()
     expect(nombreMedio('.oculto.png')).toBeNull()
   })
 
   it('se sube, aparece en la lista y se sirve; los de la app también', async () => {
-    const r = await fetch(`${base}/api/medios?nombre=${encodeURIComponent('mi sonido.wav')}`, { method: 'POST', body: new Uint8Array([82, 73, 70, 70]) })
-    expect(await r.json()).toEqual({ ok: true, nombre: 'mi sonido.wav' })
-    expect(existsSync(join(dir, 'Medios', 'mi sonido.wav'))).toBe(true)
-    expect(app.motor.vistaControl(app.sistema()).sistema.medios.archivos).toContain('mi sonido.wav')
-    expect((await fetch(`${base}/medios/mi%20sonido.wav`)).status).toBe(200)
+    const r = await fetch(`${base}/api/medios?nombre=${encodeURIComponent('mi foto.png')}`, { method: 'POST', body: new Uint8Array([82, 73, 70, 70]) })
+    expect(await r.json()).toEqual({ ok: true, nombre: 'mi foto.png' })
+    expect(existsSync(join(dir, 'Medios', 'mi foto.png'))).toBe(true)
+    expect((await fetch(`${base}/medios/mi%20foto.png`)).status).toBe(200)
     expect((await fetch(`${base}/api/medios?nombre=a.exe`, { method: 'POST', body: 'x' }).then((x) => x.json())).ok).toBe(false)
     expect((await fetch(`${base}/logo.png`)).headers.get('content-type')).toContain('png')
   })

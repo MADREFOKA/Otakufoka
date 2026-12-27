@@ -27,6 +27,8 @@ export type ModuloJuego<E = unknown, A = unknown> = {
   nombre: string
   descripcion: string
   inicial: () => E
+  /** Opcional: pone al día una partida guardada por una versión anterior. */
+  recuperar?: (guardado: E) => E
   /** Devuelve el estado nuevo, o el mismo si la acción no vale. Nunca modifica `e`. */
   aplicar: (e: E, a: A, ctx: Contexto) => E
   /** Lo que ven el panel y la tablet. */
