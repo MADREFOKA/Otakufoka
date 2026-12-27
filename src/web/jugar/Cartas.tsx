@@ -1,14 +1,17 @@
 import { useState } from 'react'
 import type { VistaImpostorJugador } from '../../shared/juegos/impostor'
+import type { Mini } from '../../shared/juegos/mini'
+import { urlImagen } from './conexion'
 import type { VistaAdivinaJugador } from '../../shared/juegos/adivina'
 
-type Mini = { nombre: string; imagen: string | null }
-
-function Foto({ p, className = '' }: { p: Mini; className?: string }) {
-  return p.imagen ? (
-    <img src={p.imagen} alt="" className={`aspect-square w-full rounded-xl bg-white/5 object-cover object-top ${className}`} />
+function Foto({ p }: { p: Mini }) {
+  const [rota, setRota] = useState<string | null>(null)
+  return p.imagen && rota !== p.imagen ? (
+    <img src={urlImagen(p.imagen)} alt="" referrerPolicy="no-referrer" onError={() => setRota(p.imagen)} className="aspect-square w-full rounded-xl bg-white/5 object-cover object-top" />
   ) : (
-    <div className={`grid aspect-square w-full place-items-center rounded-xl bg-white/5 font-display text-5xl text-niebla ${className}`}>?</div>
+    <div aria-hidden className="grid aspect-square w-full place-items-center rounded-xl bg-white/5 font-display text-7xl font-bold text-niebla">
+      {p.nombre.slice(0, 1)}
+    </div>
   )
 }
 

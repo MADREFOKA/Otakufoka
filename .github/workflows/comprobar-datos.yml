@@ -1,0 +1,24 @@
+# Contrasta la lista de personajes con Wikidata. Es un informe (se lee en el registro), no bloquea nada.
+name: Comprobar la lista
+
+on:
+  pull_request:
+    paths: [datos/**, scripts/comprobar-datos.mjs, src/main/nucleo/imagenes.ts, .github/workflows/comprobar-datos.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  comprobar:
+    runs-on: ubuntu-latest
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node scripts/comprobar-datos.mjs

@@ -7,7 +7,7 @@
  * - publica: la del overlay de OBS; nunca lleva nada secreto.
  */
 import type { AccionChat, InfoChat } from './chat'
-import type { InfoDatos } from './datos'
+import type { AccionMisDatos, InfoDatos } from './datos'
 import type { Caja, Diseno, Elemento, Tema } from './diseno'
 import type { Perfil, PrimeraVez } from './perfil'
 import type { EstadoSala } from './sala'
@@ -47,6 +47,9 @@ export type AccionSistema =
   | { t: 'atajoProbar'; id: string }
   | { t: 'appInstalar' }
   | { t: 'appAuto'; auto: boolean }
+  /** Buscar la imagen de un personaje (al abrirlo en el panel). */
+  | { t: 'buscarImagen'; id: string }
+  | AccionMisDatos
   | AccionChat
 
 export type InfoJuego = { id: string; nombre: string; descripcion: string; disponible: boolean }

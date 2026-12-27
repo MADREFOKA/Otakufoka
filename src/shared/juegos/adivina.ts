@@ -4,13 +4,12 @@
  * - Cada móvil puede ocultar los personajes de los demás que ya se han acertado (solo en su pantalla).
  * - Cada jugador pulsa «¡Lo he acertado!» cuando adivina el suyo; queda el orden en que lo han acertado.
  */
-import type { Personaje } from '../datos'
 import { definirJuego, type Contexto } from '../juego'
+import { mini, ponerImagen, sinImagen, type AccionImagenes, type Mini } from './mini'
 
 export const MIN_ADIVINA = 2
 export const MAX_ADIVINA = 16
 
-export type Mini = { nombre: string; imagen: string | null }
 export type JugadorAdivina = { id: string; nombre: string; personaje: Mini; acertado: number | null; ocultos: number[] }
 
 export type EstadoAdivina = {
@@ -37,15 +36,13 @@ export type AccionAdivina =
   | { t: 'lobby' }
   | { t: 'verPersonajes'; ver: boolean }
   | { t: 'presentadorJuega'; si: boolean }
+  | AccionImagenes
 
-const mini = (p: Personaje): Mini => ({ nombre: p.nombre, imagen: p.imagen })
-
-/** Personajes distintos al azar (los conocidos que pida la dificultad; primero con imagen). */
+/** Personajes distintos al azar (de los conocidos que pida la dificultad, si hay bastantes). */
 function sacar(ctx: Contexto, dificultad: number, n: number, evitar: string[] = []): Mini[] {
-  const todos = ctx.datos.personajes.filter((p) => !evitar.includes(p.nombre))
-  const conImagen = todos.filter((p) => p.dificultad <= dificultad && p.imagen)
-  const pool = conImagen.length >= n ? conImagen : todos.filter((p) => p.dificultad <= dificultad).length >= n ? todos.filter((p) => p.dificultad <= dificultad) : todos
-  const a = [...pool]
+  const todos = ctx.datos.personajes.filter((p) => !evitar.includes(p.id))
+  const conocidos = todos.filter((p) => p.dificultad <= dificultad)
+  const a = conocidos.length >= n ? conocidos : todos
   const r: Mini[] = []
   while (r.length < n && a.length) r.push(mini(a.splice(Math.floor(ctx.azar() * a.length), 1)[0]))
   return r
@@ -82,7 +79,7 @@ export const adivina = definirJuego<EstadoAdivina, AccionAdivina>({
         const i = Number(a.i)
         const j = e.jugadores[i]
         if (e.fase !== 'jugando' || !j) return e
-        const [p] = sacar(ctx, e.dificultad, 1, e.jugadores.map((x) => x.personaje.nombre))
+        const [p] = sacar(ctx, e.dificultad, 1, e.jugadores.map((x) => x.personaje.id))
         if (!p) return e
         return { ...e, jugadores: e.jugadores.map((x, k) => (k === i ? { ...x, personaje: p, acertado: null } : x)) }
       }
@@ -113,9 +110,15 @@ export const adivina = definirJuego<EstadoAdivina, AccionAdivina>({
         return e.presentadorJuega === !!a.si ? e : { ...e, presentadorJuega: !!a.si, verPersonajes: a.si ? false : e.verPersonajes }
       case 'verPersonajes':
         return e.verPersonajes === !!a.ver ? e : { ...e, verPersonajes: !!a.ver }
+      case 'imagenes':
+        return { ...e, jugadores: e.jugadores.map((j) => ({ ...j, personaje: ponerImagen(j.personaje, a.mapa) })) }
       default:
         return e
     }
+  },
+  efectos: (antes, despues) => {
+    const ids = sinImagen(antes.jugadores.map((j) => j.personaje), despues.jugadores.map((j) => j.personaje))
+    return ids.length ? [{ t: 'imagenes', ids }] : []
   },
   jugador: {
     vista: (e, id): VistaAdivinaJugador => {
@@ -161,7 +164,7 @@ export const adivina = definirJuego<EstadoAdivina, AccionAdivina>({
   control: (e, ctx): VistaAdivinaControl => ({
     ...e,
     // Si el presentador juega, no ve ningún personaje hasta que se acierta o termina.
-    jugadores: e.jugadores.map((j) => (e.presentadorJuega && j.acertado === null && e.fase !== 'fin' ? { ...j, personaje: { nombre: '???', imagen: null }, ocultos: [] } : { ...j, ocultos: [] })),
+    jugadores: e.jugadores.map((j) => (e.presentadorJuega && j.acertado === null && e.fase !== 'fin' ? { ...j, personaje: { id: '', nombre: '???', imagen: null }, ocultos: [] } : { ...j, ocultos: [] })),
     conectados: ctx.sala.jugadores.filter((j) => j.conectado).length,
   }),
   publica: (e): VistaAdivinaPublica => ({

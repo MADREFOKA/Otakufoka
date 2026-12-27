@@ -6,6 +6,16 @@ export type Nota = { version: string; fecha: string; cambios: string[] }
 
 export const NOTAS: Nota[] = [
   {
+    version: '0.2.0',
+    fecha: '2026-12-27',
+    cambios: [
+      'La lista de verdad: 643 personajes de 63 animes, con su imagen al jugar.',
+      'Cada personaje lleva pelo, poder, arma, especie, oficio, rasgos, carácter y edad, para relacionar personajes de animes distintos.',
+      'Nueva página «Animes y personajes»: busca, filtra, añade los tuyos (con imagen subida o enlace), cambia los de la lista o quítalos. Entran en la copia de seguridad.',
+      'El impostor: las pistas y los parecidos salen de esos datos, y eliges si el parecido es del mismo anime, de otro o de cualquiera.',
+    ],
+  },
+  {
     version: '0.1.0',
     fecha: '2026-12-27',
     cambios: [

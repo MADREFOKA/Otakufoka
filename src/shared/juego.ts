@@ -18,6 +18,8 @@ export type Contexto = {
  */
 export type Efecto =
   | { t: 'chat'; a: Extract<AccionChat, { t: 'timeout' } | { t: 'decir' }> }
+  /** Personajes repartidos sin imagen: la app las busca y las manda con la acción «imagenes». */
+  | { t: 'imagenes'; ids: string[] }
   | { t: 'historial'; titulo: string; detalle?: string }
 
 export type ModuloJuego<E = unknown, A = unknown> = {

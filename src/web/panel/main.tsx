@@ -10,6 +10,7 @@ import { Inicio } from './Inicio'
 import { PanelChat } from './Chat'
 import { VistaPrevia } from './VistaPrevia'
 import { PanelDiseno } from './Diseno'
+import { PanelPersonajes } from './Personajes'
 
 export type Enviar = (juego: string | null, a: unknown) => void
 
@@ -99,7 +100,7 @@ function puntoChat(c: VistaControl['sistema']['chat']) {
 }
 
 function Contenido({ v, estado, enviar }: { v: VistaControl; estado: EstadoConexion; enviar: Enviar }) {
-  const [pagina, setPagina] = useState<'juego' | 'chat' | 'diseno'>('juego')
+  const [pagina, setPagina] = useState<'juego' | 'chat' | 'diseno' | 'personajes'>('juego')
   const verChat = pagina === 'chat'
   const setVerChat = (x: boolean) => setPagina(x ? 'chat' : 'juego')
   const activo = v.juegos.find((j) => j.id === v.juego)
@@ -116,7 +117,7 @@ function Contenido({ v, estado, enviar }: { v: VistaControl; estado: EstadoConex
     addEventListener('otk-bienvenida', abrir)
     return () => removeEventListener('otk-bienvenida', abrir)
   })
-  const titulo = pagina === 'chat' ? 'Chat' : pagina === 'diseno' ? 'Diseño de OBS' : (activo?.nombre ?? 'Inicio')
+  const titulo = pagina === 'chat' ? 'Chat' : pagina === 'diseno' ? 'Diseño de OBS' : pagina === 'personajes' ? 'Animes y personajes' : (activo?.nombre ?? 'Inicio')
   const grupos = GRUPOS.map((g) => ({ ...g, juegos: g.ids.map((id) => v.juegos.find((j) => j.id === id)).filter((j) => !!j) }))
   const sueltos = v.juegos.filter((j) => !GRUPOS.some((g) => g.ids.includes(j.id)))
   const obs = v.sistema.pantallas.publica
@@ -156,6 +157,9 @@ function Contenido({ v, estado, enviar }: { v: VistaControl; estado: EstadoConex
           <BotonNav activo={pagina === 'diseno'} onClick={() => setPagina('diseno')} data-tour="diseno">
             Diseño de OBS
           </BotonNav>
+          <BotonNav activo={pagina === 'personajes'} onClick={() => setPagina('personajes')} data-tour="personajes">
+            Animes y personajes
+          </BotonNav>
           {[...grupos, ...(sueltos.length ? [{ nombre: 'Otros', ids: [], juegos: sueltos }] : [])].map((g) =>
             g.juegos.length ? (
               <div key={g.nombre} className="flex shrink-0 gap-1 lg:mt-4 lg:flex-col" role="group" aria-label={g.nombre}>
@@ -175,11 +179,13 @@ function Contenido({ v, estado, enviar }: { v: VistaControl; estado: EstadoConex
           <div className="mx-auto max-w-[68rem]">
           {pagina === 'diseno' ? (
             <PanelDiseno v={v} enviar={enviar} />
+          ) : pagina === 'personajes' ? (
+            <PanelPersonajes v={v} enviar={enviar} />
           ) : verChat ? (
             <PanelChat v={v} enviar={enviar} />
           ) : (
             <>
-              {v.juego === null && <Inicio v={v} enviar={enviar} />}
+              {v.juego === null && <Inicio v={v} enviar={enviar} alVerPersonajes={() => setPagina('personajes')} />}
               {v.juego === 'impostor' && <PanelImpostor v={v} enviar={enviar} />}
               {v.juego === 'adivina' && <PanelAdivina v={v} enviar={enviar} />}
             </>

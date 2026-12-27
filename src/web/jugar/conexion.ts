@@ -42,6 +42,10 @@ export const parametros = () => {
   return { codigo: limpiarCodigo(q.get('sala') ?? ''), peer: leerPeer(q.get('p') ?? '') }
 }
 
+/** Imágenes del PC del presentador que han llegado por PeerJS. */
+const recibidas = new Map<string, string>()
+export const urlImagen = (src: string) => recibidas.get(src) ?? src
+
 export function useJugador(nombre: string | null) {
   const [vista, setVista] = useState<VistaJugador | null>(null)
   const [estado, setEstado] = useState<EstadoJugador>('conectando')
@@ -56,7 +60,9 @@ export function useJugador(nombre: string | null) {
     let terminado = false
     let cerrada = false
     const alMensaje = (m: MensajeAJugador) => {
-      if (m.t === 'vista') {
+      if (m.t === 'imagen') {
+        if (m.data.startsWith('data:image/')) recibidas.set(m.src, m.data)
+      } else if (m.t === 'vista') {
         setVista(m.v)
         setEstado('conectado')
       } else if (m.t === 'rechazado') {

@@ -6,7 +6,7 @@ import WebSocket from 'ws'
 import type { Datos } from '../src/shared/datos'
 import type { MensajeServidor, VistaControl, VistaPublica } from '../src/shared/protocolo'
 import { arrancar } from '../src/main/nucleo/app'
-import { validarDatos } from '../src/main/nucleo/datos'
+import { limpiarPersonaje, validarDatos } from '../src/shared/datos'
 import { Ajustes } from '../src/main/nucleo/config'
 import { PREFIJO_PEER } from '../src/shared/sala'
 
@@ -18,10 +18,9 @@ describe('datos incluidos', () => {
     expect(new Set(DATOS.personajes.map((p) => p.id)).size).toBe(DATOS.personajes.length)
     for (const p of DATOS.personajes) {
       expect(animes.has(p.anime), p.id).toBe(true)
-      expect(['protagonista', 'aliado', 'rival', 'mentor', 'villano', 'secundario']).toContain(p.papel)
-      expect(p.dificultad).toBeGreaterThanOrEqual(1)
-      expect(p.dificultad).toBeLessThanOrEqual(5)
-      if (p.imagen) expect(p.imagen).toMatch(/^https:/)
+      expect(p.imagen, p.id).toBeNull()
+      // Todos los valores existen en campos.ts (si no, se perderían al leerla).
+      expect(limpiarPersonaje(p), p.id).toEqual(p)
     }
   })
 })

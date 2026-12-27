@@ -1,46 +1,63 @@
 /**
- * Lista de animes y personajes: se descarga de `urlDatos` (la publica GitHub Actions), se guarda en caché y, si no hay
- * internet ni caché, se usa la copia que va dentro del instalador.
+ * Lista de animes y personajes: se descarga de `urlDatos` (la publica GitHub Actions), se guarda en caché y, si no
+ * hay internet ni caché, se usa la copia que va dentro del instalador. Encima van los del usuario, que están en
+ * «Mis personajes.json», en su carpeta de Documentos.
  */
+import { existsSync, renameSync } from 'node:fs'
 import { join } from 'node:path'
-import { datosVacios, type Datos, type InfoDatos } from '../../shared/datos'
+import {
+  cambiarMisDatos, datosVacios, limpiarMisDatos, mezclar, misDatosVacios, validarDatos,
+  type AccionMisDatos, type Datos, type DatosPanel, type InfoDatos, type MisDatos,
+} from '../../shared/datos'
 import { escribirJson, leerJson } from './config'
 
-const LISTAS = ['animes', 'personajes'] as const
-
-/** Acepta un datos.json aunque le falten listas; rechaza lo que no lo parece. */
-export function validarDatos(x: unknown): Datos | null {
-  if (typeof x !== 'object' || x === null) return null
-  const o = x as Record<string, unknown>
-  if (!Array.isArray(o.personajes)) return null
-  const d = datosVacios()
-  for (const k of LISTAS) if (Array.isArray(o[k])) (d[k] as unknown[]) = o[k] as unknown[]
-  d.generado = typeof o.generado === 'string' ? o.generado : ''
-  return d
-}
+export const ARCHIVO_MIOS = 'Mis personajes.json'
 
 export class Almacen {
+  /** La lista de la app con la del usuario encima: lo que usan los juegos. */
   datos: Datos = datosVacios()
-  info: InfoDatos = { origen: 'ninguno', generado: '', personajes: 0, animes: 0 }
+  mios: MisDatos = misDatosVacios()
+  private base: Datos = datosVacios()
+  private origen: InfoDatos['origen'] = 'ninguno'
+  private error: string | undefined
+  private revision = 0
   private cache: string
+  private rutaMios: string
 
-  constructor(dir: string, private incluidos: string | null) {
+  constructor(dir: string, dirUsuario: string, private incluidos: string | null) {
     this.cache = join(dir, 'datos.json')
+    this.rutaMios = join(dirUsuario, ARCHIVO_MIOS)
   }
 
-  private usar(d: Datos, origen: InfoDatos['origen'], error?: string) {
-    this.datos = d
-    this.info = {
-      origen, generado: d.generado, personajes: d.personajes.length, animes: d.animes.length, ...(error ? { error } : {}),
+  private montar() {
+    this.datos = mezclar(this.base, this.mios)
+    this.revision++
+  }
+
+  /** Para que el panel vuelva a pedir la lista (p. ej. al encontrar una imagen). */
+  tocar() {
+    this.revision++
+  }
+
+  get info(): InfoDatos {
+    return {
+      origen: this.origen, generado: this.base.generado, personajes: this.datos.personajes.length, animes: this.datos.animes.length,
+      mios: this.mios.personajes.length, revision: this.revision, ...(this.error ? { error: this.error } : {}),
     }
   }
 
-  /** Carga lo que hay en disco (caché o copia incluida). No usa la red. */
+  /** Carga lo que hay en disco (lo del usuario, y la caché o la copia incluida). No usa la red. */
   cargarLocal() {
+    const leido = leerJson(this.rutaMios)
+    // Si el archivo está estropeado se aparta, para no escribir encima y perderlo.
+    if (!leido && existsSync(this.rutaMios)) renameSync(this.rutaMios, this.rutaMios.replace(/\.json$/, ` (estropeado ${Date.now()}).json`))
+    this.mios = limpiarMisDatos(leido)
     const c = validarDatos(leerJson(this.cache))
-    if (c) return this.usar(c, 'cache')
     const i = this.incluidos ? validarDatos(leerJson(this.incluidos)) : null
-    if (i) return this.usar(i, 'incluidos')
+    // Tras actualizar la app, la lista del instalador puede ser más nueva que la guardada.
+    if (c && (!i || c.generado >= i.generado)) [this.base, this.origen] = [c, 'cache']
+    else if (i) [this.base, this.origen] = [i, 'incluidos']
+    this.montar()
   }
 
   /** Descarga la versión de internet. Si falla, se queda con lo que tenía y apunta el error. */
@@ -49,15 +66,47 @@ export class Almacen {
       const r = await f(url, { signal: AbortSignal.timeout(20_000), headers: { 'Cache-Control': 'no-cache' } })
       if (!r.ok) throw new Error(`HTTP ${r.status}`)
       const d = validarDatos(await r.json())
-      if (!d) throw new Error('el archivo no tiene el formato esperado')
+      if (!d?.personajes.length) throw new Error('el archivo no tiene el formato esperado')
+      this.error = undefined
+      // Una app recién instalada puede llevar una lista más nueva que la publicada.
+      if (d.generado < this.base.generado) return true
       escribirJson(this.cache, d)
-      this.usar(d, 'internet')
+      this.base = d
+      this.origen = 'internet'
+      this.montar()
       return true
     } catch (e) {
-      const error = `No se pudieron descargar los datos (${(e as Error).message}).`
-      this.info = { ...this.info, error }
-      console.warn('[datos]', error)
+      this.error = `No se pudieron descargar los datos (${(e as Error).message}).`
+      console.warn('[datos]', this.error)
       return false
+    }
+  }
+
+  private guardarMios(m: MisDatos) {
+    this.mios = m
+    escribirJson(this.rutaMios, m)
+    this.montar()
+  }
+
+  cambiar(a: AccionMisDatos): boolean {
+    const m = cambiarMisDatos(this.mios, a, this.base)
+    if (m === this.mios) return false
+    this.guardarMios(m)
+    return true
+  }
+
+  /** Lo del usuario, de una copia de seguridad (sustituye a lo que hubiera). */
+  restaurarMios(x: unknown) {
+    this.guardarMios(limpiarMisDatos(x))
+  }
+
+  /** Para el buscador del panel. */
+  paraPanel(): DatosPanel {
+    const nombre = (id: string) => this.base.personajes.find((x) => x.id === id)?.nombre ?? this.base.animes.find((x) => x.id === id)?.nombre
+    return {
+      ...this.datos,
+      mios: [...this.mios.animes, ...this.mios.personajes].map((x) => x.id),
+      quitados: this.mios.quitados.flatMap((id) => (nombre(id) ? [{ id, nombre: nombre(id)! }] : [])),
     }
   }
 }

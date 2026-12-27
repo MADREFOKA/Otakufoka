@@ -5,7 +5,7 @@
 import type { AlPuente, DelPuente, MensajeAJugador, MensajeJugador, OpcionesPeer } from '../../shared/sala'
 import type { Motor } from './motor'
 
-type Conexion = { via: 'lan' | 'peer'; enviar: (m: MensajeAJugador) => void; cerrar: () => void; ultimo?: string }
+type Conexion = { via: 'lan' | 'peer'; enviar: (m: MensajeAJugador) => void; cerrar: () => void; ultimo?: string; imagenes?: Set<string> }
 
 export type EstadoPuente = { estado: 'apagado' | 'abriendo' | 'abierto' | 'error'; error?: string }
 
@@ -15,7 +15,7 @@ export class RedSala {
   private ultimaSala = ''
   puente: EstadoPuente = { estado: 'apagado' }
 
-  constructor(private motor: Motor, private peer: () => OpcionesPeer | null, private alCambiar: () => void) {}
+  constructor(private motor: Motor, private medio: (src: string) => string | null, private peer: () => OpcionesPeer | null, private alCambiar: () => void) {}
 
   // ── Entradas ────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -121,6 +121,14 @@ export class RedSala {
       const texto = JSON.stringify(v)
       if (texto === c.ultimo) continue
       c.ultimo = texto
+      // Por internet el móvil no llega a este PC: las imágenes de Medios se le mandan una vez, antes de la vista.
+      if (c.via === 'peer')
+        for (const [src] of texto.matchAll(/\/medios\/[^"\\]+/g)) {
+          if ((c.imagenes ??= new Set()).has(src)) continue
+          c.imagenes.add(src)
+          const data = this.medio(src)
+          if (data) c.enviar({ t: 'imagen', src, data })
+        }
       c.enviar({ t: 'vista', v })
     }
   }
