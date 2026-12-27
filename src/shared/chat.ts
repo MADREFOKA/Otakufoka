@@ -38,5 +38,3 @@ export type AccionChat =
   | { t: 'kickConectar'; canal: string; chatroomId?: number }
   | { t: 'kickDesconectar' }
   | { t: 'simular'; usuario: string; texto: string; plataforma?: 'twitch' | 'kick'; mod?: boolean }
-  | { t: 'timeout'; plataforma: Plataforma; usuarioId: string; usuario: string; segundos: number; motivo?: string }
-  | { t: 'decir'; texto: string }

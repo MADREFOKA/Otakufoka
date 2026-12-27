@@ -51,9 +51,8 @@ const esperar = async (cond: () => boolean, ms = 4000) => {
 }
 
 describe('Twitch (servidor falso)', () => {
-  it('código de dispositivo → token → EventSub → mensajes, timeout y reconexiones', async () => {
+  it('código de dispositivo → token → EventSub → mensajes y reconexiones', async () => {
     const suscripciones: string[] = []
-    const bans: unknown[] = []
     let sondeos = 0
     const sesionesAbiertas: WebSocket[] = []
     const tw = await servidor((req, cuerpo) => {
@@ -68,10 +67,6 @@ describe('Twitch (servidor falso)', () => {
       if (u === '/helix/eventsub/subscriptions') {
         suscripciones.push(JSON.parse(cuerpo).transport.session_id)
         return { status: 202, json: {} }
-      }
-      if (u.startsWith('/helix/moderation/bans')) {
-        bans.push(JSON.parse(cuerpo))
-        return { json: { data: [] } }
       }
       return { status: 404 }
     })
@@ -109,10 +104,6 @@ describe('Twitch (servidor falso)', () => {
     await new Promise((r) => setTimeout(r, 50))
     expect(mensajes).toHaveLength(1)
     expect(mensajes[0]).toMatchObject({ plataforma: 'twitch', usuarioId: '7', usuario: 'Pepe', texto: 'A', mod: true })
-
-    // Timeout por Helix
-    expect(await t.timeout('7', 10, 'Sacrificio')).toBeNull()
-    expect(bans[0]).toEqual({ data: { user_id: '7', duration: 10, reason: 'Sacrificio' } })
 
     // Twitch pide reconectar: nueva sesión sin volver a suscribirse
     sesionesAbiertas[0].send(JSON.stringify({ metadata: { message_type: 'session_reconnect' }, payload: { session: { id: 's1', reconnect_url: tw.ws } } }))

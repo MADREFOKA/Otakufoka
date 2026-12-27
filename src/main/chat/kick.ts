@@ -4,7 +4,6 @@
  *
  * - Busca el chatroom a partir del nombre del canal (si Cloudflare bloquea la búsqueda, se puede poner a mano).
  * - Ping periódico y reconexión con espera creciente.
- * - Los timeouts en Kick se hacen a mano de momento.
  */
 import WebSocket from 'ws'
 import type { EstadoConexion, MensajeChat } from '../../shared/chat'

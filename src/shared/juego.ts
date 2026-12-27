@@ -1,5 +1,5 @@
 /** Cómo se define un juego: estado inicial, una función pura que aplica acciones y sus dos vistas. */
-import type { AccionChat, MensajeChat } from './chat'
+import type { MensajeChat } from './chat'
 import type { Datos } from './datos'
 import type { EstadoSala } from './sala'
 
@@ -14,10 +14,9 @@ export type Contexto = {
 
 /**
  * Lo que un juego pide hacer fuera de él al cambiar de estado (los juegos son puros y no tocan nada):
- * un timeout o un mensaje en el chat, una entrada en el historial.
+ * buscar imágenes, una entrada en el historial.
  */
 export type Efecto =
-  | { t: 'chat'; a: Extract<AccionChat, { t: 'timeout' } | { t: 'decir' }> }
   /** Personajes repartidos sin imagen: la app las busca y las manda con la acción «imagenes». */
   | { t: 'imagenes'; ids: string[] }
   | { t: 'historial'; titulo: string; detalle?: string }

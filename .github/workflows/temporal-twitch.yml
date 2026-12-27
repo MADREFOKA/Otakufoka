@@ -1,0 +1,11 @@
+name: Temporal Twitch
+on: pull_request
+permissions: {}
+jobs:
+  probar:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          curl -s -o r.json -w 'HTTP %{http_code}\n' -d client_id=i4bxefgupq0xwbsf9tkgdlavpzm2ov -d scopes=user:read:chat https://id.twitch.tv/oauth2/device
+          python3 -c "import json;d=json.load(open('r.json'));print('campos:',sorted(d));print('mensaje:',d.get('message'))"
+          curl -s -d client_id=i4bxefgupq0xwbsf9tkgdlavpzm2ov -d scopes=user:read:chat -d grant_type=urn:ietf:params:oauth:grant-type:device_code -d device_code=$(python3 -c "import json;print(json.load(open('r.json')).get('device_code','x'))") https://id.twitch.tv/oauth2/token

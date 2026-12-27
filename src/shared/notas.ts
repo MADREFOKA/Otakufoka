@@ -6,6 +6,11 @@ export type Nota = { version: string; fecha: string; cambios: string[] }
 
 export const NOTAS: Nota[] = [
   {
+    version: '0.4.0',
+    fecha: '2026-12-27',
+    cambios: ['Ya se puede conectar Twitch (página «Chat»): entras con la cuenta de tu canal y un código. La app solo pide permiso para leer el chat.'],
+  },
+  {
     version: '0.3.0',
     fecha: '2026-12-27',
     cambios: [

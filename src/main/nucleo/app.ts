@@ -166,7 +166,6 @@ export async function arrancar(o: OpcionesApp) {
         if (ef.t === 'imagenes') void buscarImagenes(ef.ids).then((mapa) => Object.keys(mapa).length && motor.aplicar(_juego, { t: 'imagenes', mapa }))
         else if (ef.t === 'historial')
           historial.anotar({ juego: _juego, nombreJuego: MODULOS.find((m) => m.id === _juego)?.nombre ?? _juego, titulo: ef.titulo, ...(ef.detalle ? { detalle: ef.detalle } : {}), cuando: Date.now() })
-        else if (ef.t === 'chat') void chat.accion(ef.a).catch((e) => avisar(`Error del chat: ${(e as Error).message}`))
       }
     },
     sistema: (a) => {
@@ -218,7 +217,6 @@ export async function arrancar(o: OpcionesApp) {
     cofre: o.cofre ?? cofreSinCifrar(o.dir),
     alMensaje: (m) => motor.chat(m) || motor.refrescar(),
     alCambiar: () => motor.refrescar(),
-    alAviso: avisar,
     fetchWeb: o.fetchWeb,
     ...o.chat,
   })

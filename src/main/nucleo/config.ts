@@ -41,8 +41,8 @@ export function limpiarAtajos(x: unknown): Record<string, string> {
 }
 
 export const URL_DATOS = 'https://madrefoka.github.io/Otakufoka/datos.json'
-/** Client ID público de la app de Twitch «Otakufoka». Vacío hasta registrarla: Twitch sale como no disponible. */
-export const TWITCH_CLIENT_ID = ''
+/** Client ID de la app de Twitch «Otakufoka». Es público: no hay ningún secreto. */
+export const TWITCH_CLIENT_ID = 'i4bxefgupq0xwbsf9tkgdlavpzm2ov'
 export const URL_JUGAR = 'https://madrefoka.github.io/Otakufoka/directo/jugar.html'
 
 export const nuevoPin = () => String(randomInt(0, 1_000_000)).padStart(6, '0')

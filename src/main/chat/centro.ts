@@ -12,8 +12,6 @@ export type OpcionesCentro = {
   cofre: Cofre
   alMensaje: (m: MensajeChat) => void
   alCambiar: () => void
-  /** Avisos para el panel (timeout fallido, etc.). */
-  alAviso?: (texto: string) => void
   fetchWeb?: typeof fetch
   twitch?: Partial<OpcionesTwitch>
   kick?: Partial<OpcionesKick>
@@ -79,20 +77,6 @@ export class CentroChat {
           mod: !!a.mod, sub: false, streamer: false, cuando: Date.now(),
         })
       }
-      case 'timeout': {
-        const segundos = Number(a.segundos)
-        if (!(segundos > 0)) return
-        if (a.plataforma === 'twitch') {
-          const error = await this.twitch.timeout(String(a.usuarioId), segundos, a.motivo)
-          this.o.alAviso?.(error ?? `Timeout de ${segundos} s a ${a.usuario} en Twitch.`)
-        } else if (a.plataforma === 'kick') {
-          this.o.alAviso?.(`Haz el timeout a ${a.usuario} a mano en Kick (${segundos} s).`)
-        } else this.o.alAviso?.(`(Simulador) timeout de ${segundos} s a ${a.usuario}.`)
-        return
-      }
-      case 'decir':
-        if (this.twitch.conectado) await this.twitch.decir(String(a.texto ?? ''))
-        return
     }
   }
 
